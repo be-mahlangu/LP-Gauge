@@ -53,6 +53,7 @@ class MyApp extends StatelessWidget {
       routes: {
         '/': (context) => const HomeScreen(),
         '/setup': (context) => const SetupScreen(),
+        '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
         '/dashboard': (context) => const DashboardScreen(),
       },
     );
@@ -156,10 +157,7 @@ class _SetupScreenState extends State<SetupScreen> {
                         ),
                       ),
                       trailing: isSelected
-                          ? Icon(
-                              Icons.check_circle,
-                              color: isSelected ? Colors.white : Theme.of(context).colorScheme.primary,
-                            )
+                          ? const Icon(Icons.check_circle, color: Colors.white)
                           : null,
                       onTap: () {
                         setState(() {
@@ -169,6 +167,116 @@ class _SetupScreenState extends State<SetupScreen> {
                     ),
                   );
                 },
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: selectedSize == null
+                    ? null
+                    : () {
+                        Navigator.pushNamed(
+                          context,
+                          '/cooking-periods',
+                          arguments: selectedSize,
+                        );
+                      },
+                child: const Text('Continue'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CookingPeriodSelectionScreen extends StatefulWidget {
+  const CookingPeriodSelectionScreen({super.key});
+
+  @override
+  State<CookingPeriodSelectionScreen> createState() => _CookingPeriodSelectionScreenState();
+}
+
+class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScreen> {
+  final List<String> cookingPeriods = ['Breakfast', 'Lunch', 'Dinner', 'Supper'];
+  final Set<String> selectedPeriods = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedCylinderSize = ModalRoute.of(context)?.settings.arguments as String? ?? 'No cylinder selected';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Cooking Periods'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            Text(
+              'When do you normally use your gas stove?',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Selected cylinder: $selectedCylinderSize',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView.separated(
+                itemCount: cookingPeriods.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final period = cookingPeriods[index];
+                  final isSelected = selectedPeriods.contains(period);
+
+                  return Card(
+                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outline,
+                        width: 1,
+                      ),
+                    ),
+                    child: ListTile(
+                      title: Text(
+                        period,
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? const Icon(Icons.check_circle, color: Colors.white)
+                          : null,
+                      onTap: () {
+                        setState(() {
+                          if (selectedPeriods.contains(period)) {
+                            selectedPeriods.remove(period);
+                          } else {
+                            selectedPeriods.add(period);
+                          }
+                        });
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: selectedPeriods.isEmpty ? null : () {},
+                child: const Text('Continue'),
               ),
             ),
           ],
