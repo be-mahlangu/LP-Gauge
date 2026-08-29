@@ -100,8 +100,16 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class SetupScreen extends StatelessWidget {
+class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
+
+  @override
+  State<SetupScreen> createState() => _SetupScreenState();
+}
+
+class _SetupScreenState extends State<SetupScreen> {
+  final List<String> cylinderSizes = ['2 kg', '3 kg', '5 kg', '9 kg', '14 kg', '19 kg'];
+  String? selectedSize;
 
   @override
   Widget build(BuildContext context) {
@@ -109,8 +117,62 @@ class SetupScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Setup'),
       ),
-      body: const Center(
-        child: Text('Setup placeholder'),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            Text(
+              'Select your cylinder size',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView.separated(
+                itemCount: cylinderSizes.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final size = cylinderSizes[index];
+                  final isSelected = selectedSize == size;
+
+                  return Card(
+                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outline,
+                        width: 1,
+                      ),
+                    ),
+                    child: ListTile(
+                      title: Text(
+                        size,
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? Icon(
+                              Icons.check_circle,
+                              color: isSelected ? Colors.white : Theme.of(context).colorScheme.primary,
+                            )
+                          : null,
+                      onTap: () {
+                        setState(() {
+                          selectedSize = size;
+                        });
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
