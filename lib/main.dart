@@ -54,6 +54,7 @@ class MyApp extends StatelessWidget {
         '/': (context) => const HomeScreen(),
         '/setup': (context) => const SetupScreen(),
         '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
+        '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
         '/dashboard': (context) => const DashboardScreen(),
       },
     );
@@ -275,7 +276,124 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: selectedPeriods.isEmpty ? null : () {},
+                onPressed: selectedPeriods.isEmpty ? null : () {
+                  final selectedPeriodsList = selectedPeriods.toList();
+                  Navigator.pushNamed(
+                    context,
+                    '/cooking-activities',
+                    arguments: {
+                      'selectedCylinderSize': selectedCylinderSize,
+                      'selectedCookingPeriods': selectedPeriodsList,
+                    },
+                  );
+                },
+                child: const Text('Continue'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CookingActivitySelectionScreen extends StatefulWidget {
+  const CookingActivitySelectionScreen({super.key});
+
+  @override
+  State<CookingActivitySelectionScreen> createState() => _CookingActivitySelectionScreenState();
+}
+
+class _CookingActivitySelectionScreenState extends State<CookingActivitySelectionScreen> {
+  final List<String> activities = ['Tea/Coffee', 'Meal', 'Water'];
+  final Map<String, Set<String>> activitySelections = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+    final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
+    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+        .map((period) => period.toString())
+        .toList();
+
+    for (final period in selectedPeriods) {
+      activitySelections.putIfAbsent(period, () => <String>{});
+    }
+
+    final canContinue = selectedPeriods.isNotEmpty &&
+        selectedPeriods.every((period) => (activitySelections[period]?.isNotEmpty ?? false));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Cooking Activities'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            Text(
+              'Select activities for each cooking period',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Selected cylinder: $selectedCylinderSize',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView(
+                children: selectedPeriods.map((period) {
+                  final selectedActivities = activitySelections[period] ?? <String>{};
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              period,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            ...activities.map((activity) {
+                              final isSelected = selectedActivities.contains(activity);
+
+                              return CheckboxListTile(
+                                value: isSelected,
+                                title: Text(activity),
+                                controlAffinity: ListTileControlAffinity.leading,
+                                contentPadding: EdgeInsets.zero,
+                                onChanged: (bool? value) {
+                                  setState(() {
+                                    final selectedSet = activitySelections.putIfAbsent(period, () => <String>{});
+                                    if (value == true) {
+                                      selectedSet.add(activity);
+                                    } else {
+                                      selectedSet.remove(activity);
+                                    }
+                                  });
+                                },
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: canContinue ? () {} : null,
                 child: const Text('Continue'),
               ),
             ),
