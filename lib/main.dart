@@ -55,6 +55,7 @@ class MyApp extends StatelessWidget {
         '/setup': (context) => const SetupScreen(),
         '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
         '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
+        '/duration-quantity-inputs': (context) => const DurationAndQuantityInputScreen(),
         '/dashboard': (context) => const DashboardScreen(),
       },
     );
@@ -393,7 +394,21 @@ class _CookingActivitySelectionScreenState extends State<CookingActivitySelectio
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: canContinue ? () {} : null,
+                onPressed: canContinue
+                    ? () {
+                        Navigator.pushNamed(
+                          context,
+                          '/duration-quantity-inputs',
+                          arguments: {
+                            'selectedCylinderSize': selectedCylinderSize,
+                            'selectedCookingPeriods': selectedPeriods,
+                            'selectedActivities': {
+                              for (final period in selectedPeriods) period: (activitySelections[period] ?? <String>{}).toList(),
+                            },
+                          },
+                        );
+                      }
+                    : null,
                 child: const Text('Continue'),
               ),
             ),
@@ -401,6 +416,275 @@ class _CookingActivitySelectionScreenState extends State<CookingActivitySelectio
         ),
       ),
     );
+  }
+}
+
+class DurationAndQuantityInputScreen extends StatefulWidget {
+  const DurationAndQuantityInputScreen({super.key});
+
+  @override
+  State<DurationAndQuantityInputScreen> createState() => _DurationAndQuantityInputScreenState();
+}
+
+class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInputScreen> {
+  final Map<String, Map<String, Map<String, TextEditingController>>> _controllers = {};
+
+  bool _isPositiveWholeNumber(String? value) {
+    if (value == null || value.trim().isEmpty) return false;
+    final parsed = int.tryParse(value.trim());
+    return parsed != null && parsed > 0;
+  }
+
+  bool _isPositiveNumber(String? value) {
+    if (value == null || value.trim().isEmpty) return false;
+    final parsed = double.tryParse(value.trim());
+    return parsed != null && parsed > 0;
+  }
+
+  Map<String, List<String>> _selectedActivitiesFromArguments(Map<String, dynamic>? arguments) {
+    final selectedActivities = arguments?['selectedActivities'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    final mapped = <String, List<String>>{};
+
+    for (final entry in selectedActivities.entries) {
+      mapped[entry.key] = (entry.value as List<dynamic>? ?? <dynamic>[])
+          .map((value) => value.toString())
+          .toList();
+    }
+
+    return mapped;
+  }
+
+  void _ensureControllersForArguments() {
+    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+    final selectedActivities = _selectedActivitiesFromArguments(arguments);
+    final periodsToRemove = _controllers.keys.where((period) => !selectedActivities.containsKey(period)).toList();
+
+    for (final period in periodsToRemove) {
+      final controllers = _controllers.remove(period);
+      if (controllers != null) {
+        for (final activityControllers in controllers.values) {
+          for (final controller in activityControllers.values) {
+            controller.dispose();
+          }
+        }
+      }
+    }
+
+    for (final entry in selectedActivities.entries) {
+      final period = entry.key;
+      final activities = entry.value;
+      final periodControllers = _controllers.putIfAbsent(period, () => <String, Map<String, TextEditingController>>{});
+
+      for (final activity in activities) {
+        if (!periodControllers.containsKey(activity)) {
+          final activityControllers = <String, TextEditingController>{};
+
+          if (activity == 'Tea/Coffee') {
+            activityControllers['quantity'] = TextEditingController();
+            activityControllers['minutes'] = TextEditingController();
+          } else {
+            activityControllers['duration'] = TextEditingController();
+          }
+
+          periodControllers[activity] = activityControllers;
+        }
+      }
+    }
+  }
+
+  bool _isActivityValid(String period, String activity) {
+    final controllers = _controllers[period]?[activity];
+    if (controllers == null) {
+      return false;
+    }
+
+    if (activity == 'Tea/Coffee') {
+      return _isPositiveWholeNumber(controllers['quantity']?.text) &&
+          _isPositiveNumber(controllers['minutes']?.text);
+    }
+
+    return _isPositiveNumber(controllers['duration']?.text);
+  }
+
+  bool get _canContinue {
+    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+        .map((period) => period.toString())
+        .toList();
+    final selectedActivities = _selectedActivitiesFromArguments(arguments);
+
+    if (selectedPeriods.isEmpty) {
+      return false;
+    }
+
+    for (final period in selectedPeriods) {
+      final activities = selectedActivities[period] ?? const <String>[];
+      if (activities.isEmpty) {
+        return false;
+      }
+
+      for (final activity in activities) {
+        if (!_isActivityValid(period, activity)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  Widget _buildTextField({
+    required String keyName,
+    required String labelText,
+    required TextEditingController? controller,
+  }) {
+    return TextFormField(
+      key: ValueKey(keyName),
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        labelText: labelText,
+        border: const OutlineInputBorder(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+    final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
+    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+        .map((period) => period.toString())
+        .toList();
+    final selectedActivities = _selectedActivitiesFromArguments(arguments);
+
+    _ensureControllersForArguments();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Duration & Quantity'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            Text(
+              'Enter usage for each selected activity',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Selected cylinder: $selectedCylinderSize',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView(
+                children: selectedPeriods.map((period) {
+                  final activities = selectedActivities[period] ?? const <String>[];
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              period,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            ...activities.map((activity) {
+                              final activityControllers = _controllers[period]?[activity] ?? const <String, TextEditingController>{};
+
+                              if (activity == 'Tea/Coffee') {
+                                final quantityController = activityControllers['quantity'];
+                                final minutesController = activityControllers['minutes'];
+
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        activity,
+                                        style: Theme.of(context).textTheme.titleMedium,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _buildTextField(
+                                        keyName: '${period}_Tea/Coffee_quantity',
+                                        labelText: 'Quantity (cups/uses)',
+                                        controller: quantityController,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _buildTextField(
+                                        keyName: '${period}_Tea/Coffee_minutes',
+                                        labelText: 'Minutes per occurrence',
+                                        controller: minutesController,
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+
+                              final durationController = activityControllers['duration'];
+
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      activity,
+                                      style: Theme.of(context).textTheme.titleMedium,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _buildTextField(
+                                      keyName: '${period}_${activity}_duration',
+                                      labelText: 'Duration (minutes)',
+                                      controller: durationController,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _canContinue ? () {} : null,
+                child: const Text('Continue'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final periodControllers in _controllers.values) {
+      for (final activityControllers in periodControllers.values) {
+        for (final controller in activityControllers.values) {
+          controller.dispose();
+        }
+      }
+    }
+    super.dispose();
   }
 }
 
