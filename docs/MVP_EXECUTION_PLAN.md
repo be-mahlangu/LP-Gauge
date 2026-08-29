@@ -263,9 +263,10 @@ Build:
 Step 1
 Cylinder size.
 2 KG
-4.5 KG
+3 KG
+5 kg
 9 KG
-18 KG
+19 KG
 Step 2
 Cooking periods.
 Breakfast
@@ -355,10 +356,12 @@ ________________________________________
 The AI must create automated tests for known examples.
 Minimum test cases:
 Test	Expected
-2 KG capacity	375 minutes
-4.5 KG capacity	843.75 minutes
-9 KG capacity	1,687.5 minutes
-18 KG capacity	3,375 minutes
+2 kg  = 375 minutes
+3 kg  = 562.5 minutes
+5 kg  = 937.5 minutes
+9 kg  = 1687.5 minutes
+14 kg = 2625 minutes
+19 kg = 3562.5 minutes
 0% remaining	0%
 Full cylinder	100%
 Negative remaining	0%

@@ -362,9 +362,11 @@ Testing should include:
 Calculation testing
 Verify:
 •	2 kg calculations
-•	4.5 kg calculations
+•   3 kg calculations
+•	5 kg calculations
 •	9 kg calculations
-•	18 kg calculations
+•   14 kg calculations
+•	19 kg calculations
 •	Zero usage
 •	Normal usage
 •	High usage

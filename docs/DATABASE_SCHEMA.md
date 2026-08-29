@@ -125,14 +125,16 @@ ________________________________________
 8. Cylinder Sizes
 The MVP supports four predefined cylinder sizes:
 2 KG
-4.5 KG
+3 KG
+5 KG
 9 KG
-18 KG
+19 KG
 The database stores the actual numerical value:
 2
-4.5
+3
+5
 9
-18
+19
 The UI adds the KG label.
 ________________________________________
 9. Why Store Cylinder Size Instead of Gas Weight?
@@ -333,10 +335,10 @@ User
  │      9 KG
  │
  ├── Heater Cylinder
- │      18 KG
+ │      19 KG
  │
  └── Outdoor Cylinder
-        4.5 KG
+        5 KG
 Each cylinder has its own:
 •	Size 
 •	Start date 

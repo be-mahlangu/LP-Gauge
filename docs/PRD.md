@@ -89,15 +89,17 @@ Stage 2: Select Cylinder Size
 The user selects the size of the LPG cylinder they are using.
 Available options:
 •	2 kg
-•	4.5 kg
+•	3 kg
+•	5 kg
 •	9 kg
-•	18 kg
+•	14 kg
+•	19 kg
 Example:
 Select your cylinder size
 ○ 2 KG
-○ 4.5 KG
+○ 5 KG
 ● 9 KG
-○ 18 KG
+○ 19 KG
 The selected cylinder size becomes the basis for the cylinder-capacity calculation.
 ________________________________________
 7. Cooking Period Selection
@@ -195,12 +197,12 @@ Example: 9 kg cylinder
 30 × 60 = 1,800 minutes
 Therefore:
 9 kg cylinder = 1,800 estimated usage minutes
-Example: 18 kg cylinder
-18 kg = 18,000 grams
-18,000 ÷ 300 = 60 hours
-60 × 60 = 3,600 minutes
+Example: 19 kg cylinder
+19 kg = 19,000 grams
+19,000 ÷ 300 = 63 hours
+63 × 60 = 3,780 minutes
 Therefore:
-18 kg cylinder = 3,600 estimated usage minutes
+19 kg cylinder = 3,780 estimated usage minutes
 The same calculation applies to all supported cylinder sizes.
 ________________________________________
 13. Estimated Remaining Capacity

@@ -513,7 +513,7 @@ Kitchen Cylinder
 [View]
 ________________________________________
 Heater Cylinder
-18 KG
+19 KG
 81% remaining
 [View]
 The user should be able to select a cylinder to view its dashboard.
