@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:lpg_cylinder_estimator/main.dart';
+import 'package:lpg_cylinder_estimator/widgets/lpg_cylinder_gauge.dart';
+
+void main() {
+  test('gauge clamps values below zero and above 100', () {
+    expect(LpgCylinderGauge.clampFillPercentage(-10), 0.0);
+    expect(LpgCylinderGauge.clampFillPercentage(0), 0.0);
+    expect(LpgCylinderGauge.clampFillPercentage(50), 50.0);
+    expect(LpgCylinderGauge.clampFillPercentage(100), 100.0);
+    expect(LpgCylinderGauge.clampFillPercentage(120), 100.0);
+  });
+
+  testWidgets('gauge renders full, half, and empty states', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                LpgCylinderGauge(fillPercentage: 0),
+                LpgCylinderGauge(fillPercentage: 50),
+                LpgCylinderGauge(fillPercentage: 100),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(LpgCylinderGauge), findsNWidgets(3));
+  });
+
+  testWidgets('dashboard still renders the foundation summary values with the gauge', (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+
+    await tester.tap(find.text('Go to Setup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('9 kg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Breakfast'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tea/Coffee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    final textFields = find.byType(TextFormField);
+    expect(textFields, findsNWidgets(2));
+
+    await tester.enterText(textFields.at(0), '2');
+    await tester.pumpAndSettle();
+    await tester.enterText(textFields.at(1), '5');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.byType(LpgCylinderGauge), findsOneWidget);
+    expect(find.text('9 kg'), findsOneWidget);
+    expect(find.text('1687.5 minutes'), findsOneWidget);
+    expect(find.text('10 minutes'), findsOneWidget);
+  });
+}
