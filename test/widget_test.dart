@@ -90,44 +90,32 @@ void main() {
     expect(tester.widget<ElevatedButton>(continueFinder).onPressed, isNotNull);
   });
 
-  testWidgets('Continue on the inputs screen runs the calculator without navigating away', (WidgetTester tester) async {
-    final routeArgs = {
-      'selectedCylinderSize': '9 kg',
-      'selectedCookingPeriods': ['Breakfast'],
-      'selectedActivities': {
-        'Breakfast': ['Tea/Coffee', 'Meal'],
-      },
-    };
+  testWidgets('Continue on the inputs screen navigates to the dashboard with the calculated result', (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  settings: RouteSettings(arguments: routeArgs),
-                  builder: (_) => const DurationAndQuantityInputScreen(),
-                ),
-              );
-            },
-            child: const Text('Open input screen'),
-          ),
-        ),
-      ),
-    );
+    await tester.tap(find.text('Go to Setup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('9 kg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Open input screen'));
+    await tester.tap(find.text('Breakfast'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tea/Coffee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     final textFields = find.byType(TextFormField);
-    expect(textFields, findsNWidgets(3));
+    expect(textFields, findsNWidgets(2));
 
     await tester.enterText(textFields.at(0), '2');
     await tester.pumpAndSettle();
     await tester.enterText(textFields.at(1), '5');
-    await tester.pumpAndSettle();
-    await tester.enterText(textFields.at(2), '15');
     await tester.pumpAndSettle();
 
     final continueFinder = find.widgetWithText(ElevatedButton, 'Continue');
@@ -136,8 +124,56 @@ void main() {
     await tester.tap(continueFinder);
     await tester.pumpAndSettle();
 
-    expect(find.text('Enter usage for each selected activity'), findsOneWidget);
-    expect(find.text('Dashboard'), findsNothing);
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('9 kg'), findsOneWidget);
+  });
+
+  testWidgets('Dashboard renders the 9kg reference summary from the existing calculation result', (WidgetTester tester) async {
+    final result = LpgCalculationIntegration.fromOnboarding(
+      cylinderSizeLabel: '9 kg',
+      periods: {
+        'Breakfast': [
+          const LpgActivityInput.teaCoffee(quantity: 2, minutesPerOccurrence: 5.0),
+          const LpgActivityInput.meal(durationMinutes: 15.0),
+        ],
+        'Supper': [
+          const LpgActivityInput.meal(durationMinutes: 25.0),
+          const LpgActivityInput.water(durationMinutes: 10.0),
+        ],
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {
+          '/dashboard': (context) => DashboardScreen(
+                key: const ValueKey('dashboard-screen'),
+              ),
+        },
+        home: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () {
+              Navigator.of(context).pushNamed(
+                '/dashboard',
+                arguments: {
+                  'selectedCylinderSizeKg': 9.0,
+                  'calculationResult': result,
+                },
+              );
+            },
+            child: const Text('Open dashboard'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open dashboard'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('9 kg'), findsOneWidget);
+    expect(find.text('1687.5 minutes'), findsOneWidget);
+    expect(find.text('60 minutes'), findsOneWidget);
   });
 
   test('integration helper builds the 9kg / 60-minute calculation result', () {

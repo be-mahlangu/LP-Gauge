@@ -6,6 +6,22 @@ void main() {
   runApp(const MyApp());
 }
 
+double _parseCylinderSizeKg(String value) {
+  final cleaned = value.trim();
+  final numericText = cleaned.replaceAll(RegExp(r'[^0-9.]'), '');
+
+  if (numericText.isEmpty) {
+    throw ArgumentError.value(value, 'value', 'Unsupported cylinder size value.');
+  }
+
+  final parsed = double.tryParse(numericText);
+  if (parsed == null) {
+    throw ArgumentError.value(value, 'value', 'Unsupported cylinder size value.');
+  }
+
+  return parsed;
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -595,9 +611,24 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       periods: periods,
     );
 
+    final selectedCylinderSizeKg = _parseCylinderSizeKg(selectedCylinderSize);
+
     setState(() {
       _calculationResult = result;
     });
+
+    if (!mounted) {
+      return;
+    }
+
+    await Navigator.pushReplacementNamed(
+      context,
+      '/dashboard',
+      arguments: {
+        'selectedCylinderSizeKg': selectedCylinderSizeKg,
+        'calculationResult': result,
+      },
+    );
   }
 
   Widget _buildTextField({
@@ -767,14 +798,114 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
+  String _formatCylinderSizeLabel(double cylinderSizeKg) {
+    final formatted = cylinderSizeKg % 1 == 0
+        ? cylinderSizeKg.toInt().toString()
+        : cylinderSizeKg.toString();
+
+    return '$formatted kg';
+  }
+
+  String _formatMinutes(double minutes) {
+    final formatted = minutes % 1 == 0
+        ? minutes.toInt().toString()
+        : minutes.toString();
+
+    return '$formatted minutes';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? const {};
+    final selectedCylinderSizeKg = (arguments['selectedCylinderSizeKg'] as num?)?.toDouble() ?? 0.0;
+    final calculationResult = arguments['calculationResult'] as LpgCalculationResult?;
+
+    final selectedCylinderLabel = _formatCylinderSizeLabel(selectedCylinderSizeKg);
+    final availableMinutes = calculationResult?.availableCylinderMinutes ?? 0.0;
+    final dailyUsageMinutes = calculationResult?.totalDailyUsageMinutes ?? 0.0;
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F5F7),
       appBar: AppBar(
         title: const Text('Dashboard'),
       ),
-      body: const Center(
-        child: Text('Dashboard placeholder'),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Card(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cylinder Size',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        selectedCylinderLabel,
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          color: const Color(0xFF0B2347),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Available cylinder runtime',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _formatMinutes(availableMinutes),
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          color: const Color(0xFF0B2347),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Daily usage',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _formatMinutes(dailyUsageMinutes),
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          color: const Color(0xFF0B2347),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
