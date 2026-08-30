@@ -141,6 +141,7 @@ void main() {
           const LpgActivityInput.water(durationMinutes: 10.0),
         ],
       },
+      elapsedDays: 0.0,
     );
 
     await tester.pumpWidget(
@@ -189,10 +190,13 @@ void main() {
           const LpgActivityInput.water(durationMinutes: 10.0),
         ],
       },
+      elapsedDays: 0.0,
     );
 
     expect(result.availableCylinderMinutes, closeTo(1687.5, 0.0001));
     expect(result.totalDailyUsageMinutes, closeTo(60.0, 0.0001));
+    expect(result.remainingPercentage, closeTo(100.0, 0.0001));
+    expect(result.estimatedConsumedMinutes, closeTo(0.0, 0.0001));
     expect(result.usageByPeriod['Breakfast'], closeTo(25.0, 0.0001));
     expect(result.usageByPeriod['Supper'], closeTo(35.0, 0.0001));
   });

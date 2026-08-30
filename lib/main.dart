@@ -610,6 +610,7 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
     final result = LpgCalculationIntegration.fromOnboarding(
       cylinderSizeLabel: selectedCylinderSize,
       periods: periods,
+      elapsedDays: 0.0,
     );
 
     final selectedCylinderSizeKg = _parseCylinderSizeKg(selectedCylinderSize);
@@ -824,6 +825,11 @@ class DashboardScreen extends StatelessWidget {
     final selectedCylinderLabel = _formatCylinderSizeLabel(selectedCylinderSizeKg);
     final availableMinutes = calculationResult?.availableCylinderMinutes ?? 0.0;
     final dailyUsageMinutes = calculationResult?.totalDailyUsageMinutes ?? 0.0;
+    final remainingPercentage = calculationResult?.remainingPercentage ?? 0.0;
+
+    if (calculationResult == null) {
+      throw StateError('Dashboard requires a calculation result to render remaining gas percentage.');
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -845,7 +851,7 @@ class DashboardScreen extends StatelessWidget {
                   children: [
                     Center(
                       child: LpgCylinderGauge(
-                        fillPercentage: 100,
+                        fillPercentage: remainingPercentage,
                         width: gaugeWidth,
                         height: gaugeHeight,
                       ),

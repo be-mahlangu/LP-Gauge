@@ -146,6 +146,53 @@ class LpgCalculationEngine {
     return totals;
   }
 
+  static double consumedMinutesForElapsedDays({
+    required double totalDailyUsageMinutes,
+    required double elapsedDays,
+  }) {
+    if (elapsedDays < 0) {
+      throw ArgumentError.value(elapsedDays, 'elapsedDays', 'elapsedDays must be 0 or greater.');
+    }
+
+    return totalDailyUsageMinutes * elapsedDays;
+  }
+
+  static double remainingMinutes({
+    required double totalCylinderMinutes,
+    required double consumedMinutes,
+  }) {
+    if (totalCylinderMinutes <= 0) {
+      throw ArgumentError.value(totalCylinderMinutes, 'totalCylinderMinutes', 'totalCylinderMinutes must be greater than 0.');
+    }
+
+    return (totalCylinderMinutes - consumedMinutes).clamp(0.0, totalCylinderMinutes);
+  }
+
+  static double remainingGasPercentage({
+    required double totalCylinderMinutes,
+    required double totalDailyUsageMinutes,
+    required double elapsedDays,
+  }) {
+    if (totalCylinderMinutes <= 0) {
+      throw ArgumentError.value(totalCylinderMinutes, 'totalCylinderMinutes', 'totalCylinderMinutes must be greater than 0.');
+    }
+
+    if (elapsedDays < 0) {
+      throw ArgumentError.value(elapsedDays, 'elapsedDays', 'elapsedDays must be 0 or greater.');
+    }
+
+    final consumedMinutes = consumedMinutesForElapsedDays(
+      totalDailyUsageMinutes: totalDailyUsageMinutes,
+      elapsedDays: elapsedDays,
+    );
+    final remaining = remainingMinutes(
+      totalCylinderMinutes: totalCylinderMinutes,
+      consumedMinutes: consumedMinutes,
+    );
+
+    return ((remaining / totalCylinderMinutes) * 100.0).clamp(0.0, 100.0);
+  }
+
   static void _validateCylinderSizeKg(double cylinderSizeKg) {
     if (!kSupportedCylinderCapacitiesKg.contains(cylinderSizeKg)) {
       throw ArgumentError.value(

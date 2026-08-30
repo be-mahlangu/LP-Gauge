@@ -89,6 +89,85 @@ void main() {
     });
   });
 
+  group('remaining gas percentage calculations', () {
+    test('returns 100 percent at day zero', () {
+      expect(
+        LpgCalculationEngine.remainingGasPercentage(
+          totalCylinderMinutes: 1000.0,
+          totalDailyUsageMinutes: 100.0,
+          elapsedDays: 0.0,
+        ),
+        100.0,
+      );
+    });
+
+    test('reduces remaining percentage correctly for partial consumption', () {
+      expect(
+        LpgCalculationEngine.remainingGasPercentage(
+          totalCylinderMinutes: 1000.0,
+          totalDailyUsageMinutes: 100.0,
+          elapsedDays: 2.0,
+        ),
+        80.0,
+      );
+    });
+
+    test('supports the 50 percent reference case', () {
+      expect(
+        LpgCalculationEngine.remainingGasPercentage(
+          totalCylinderMinutes: 1000.0,
+          totalDailyUsageMinutes: 100.0,
+          elapsedDays: 5.0,
+        ),
+        50.0,
+      );
+    });
+
+    test('returns 0 percent when the cylinder is fully consumed', () {
+      expect(
+        LpgCalculationEngine.remainingGasPercentage(
+          totalCylinderMinutes: 1000.0,
+          totalDailyUsageMinutes: 100.0,
+          elapsedDays: 10.0,
+        ),
+        0.0,
+      );
+    });
+
+    test('clamps beyond-capacity depletion to 0 percent', () {
+      expect(
+        LpgCalculationEngine.remainingGasPercentage(
+          totalCylinderMinutes: 1000.0,
+          totalDailyUsageMinutes: 100.0,
+          elapsedDays: 20.0,
+        ),
+        0.0,
+      );
+    });
+
+    test('rejects negative elapsed days', () {
+      expect(
+        () => LpgCalculationEngine.remainingGasPercentage(
+          totalCylinderMinutes: 1000.0,
+          totalDailyUsageMinutes: 100.0,
+          elapsedDays: -1.0,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects invalid cylinder minute totals', () {
+      expect(
+        () => LpgCalculationEngine.remainingGasPercentage(
+          totalCylinderMinutes: 0.0,
+          totalDailyUsageMinutes: 100.0,
+          elapsedDays: 1.0,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('invalid direct engine inputs', () {
     test('rejects zero quantity for Tea/Coffee', () {
       expect(
