@@ -13,6 +13,25 @@ void main() {
     expect(LpgCylinderGauge.clampFillPercentage(120), 100.0);
   });
 
+  test('gauge maps clamped percentages to warning states', () {
+    expect(LpgCylinderGauge.stateForPercentage(100), LpgGaugeState.normal);
+    expect(LpgCylinderGauge.stateForPercentage(50), LpgGaugeState.normal);
+    expect(LpgCylinderGauge.stateForPercentage(15.1), LpgGaugeState.normal);
+    expect(LpgCylinderGauge.stateForPercentage(15), LpgGaugeState.caution);
+    expect(LpgCylinderGauge.stateForPercentage(10), LpgGaugeState.caution);
+    expect(LpgCylinderGauge.stateForPercentage(5.1), LpgGaugeState.caution);
+    expect(LpgCylinderGauge.stateForPercentage(5), LpgGaugeState.critical);
+    expect(LpgCylinderGauge.stateForPercentage(0), LpgGaugeState.critical);
+    expect(LpgCylinderGauge.stateForPercentage(-10), LpgGaugeState.critical);
+    expect(LpgCylinderGauge.stateForPercentage(120), LpgGaugeState.normal);
+  });
+
+  test('gauge maps warning states to the approved fill colors', () {
+    expect(LpgCylinderGauge.fillColorForState(LpgGaugeState.normal), const Color(0xFFEEC033));
+    expect(LpgCylinderGauge.fillColorForState(LpgGaugeState.caution), const Color(0xFFF59E0B));
+    expect(LpgCylinderGauge.fillColorForState(LpgGaugeState.critical), const Color(0xFFDC2626));
+  });
+
   testWidgets('gauge renders full, half, and empty states', (WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(

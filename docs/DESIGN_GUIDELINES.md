@@ -84,8 +84,10 @@ Warning colours
 Additional colours are reserved for cylinder depletion states.
 Caution Orange
 Used when the cylinder reaches 15% or below.
+Hex: #F59E0B
 Critical Red
 Used when the cylinder reaches 5% or below.
+Hex: #DC2626
 These colours should be used sparingly.
 They should communicate urgency rather than become general UI colours.
 ________________________________________

@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 
+enum LpgGaugeState {
+  normal,
+  caution,
+  critical,
+}
+
 class LpgCylinderGauge extends StatelessWidget {
   const LpgCylinderGauge({
     super.key,
@@ -22,12 +28,36 @@ class LpgCylinderGauge extends StatelessWidget {
     return value;
   }
 
+  static LpgGaugeState stateForPercentage(double percentage) {
+    final clampedPercentage = clampFillPercentage(percentage);
+
+    if (clampedPercentage > 15.0) {
+      return LpgGaugeState.normal;
+    }
+    if (clampedPercentage > 5.0) {
+      return LpgGaugeState.caution;
+    }
+    return LpgGaugeState.critical;
+  }
+
+  static Color fillColorForState(LpgGaugeState state) {
+    switch (state) {
+      case LpgGaugeState.normal:
+        return const Color(0xFFEEC033);
+      case LpgGaugeState.caution:
+        return const Color(0xFFF59E0B);
+      case LpgGaugeState.critical:
+        return const Color(0xFFDC2626);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final clampedValue = clampFillPercentage(fillPercentage);
+    final gaugeState = stateForPercentage(clampedValue);
     final borderColor = const Color(0xFF0B2347);
     final emptyColor = const Color(0xFFF4F5F7);
-    final fillColor = const Color(0xFFEEC033);
+    final fillColor = fillColorForState(gaugeState);
 
     return SizedBox(
       width: width,
@@ -145,6 +175,6 @@ class _LpgCylinderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LpgCylinderPainter oldDelegate) {
-    return oldDelegate.fillPercentage != fillPercentage;
+    return oldDelegate.fillPercentage != fillPercentage || oldDelegate.fillColor != fillColor;
   }
 }
