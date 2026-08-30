@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
+import 'package:lpg_cylinder_estimator/lpg_elapsed_time_calculator.dart';
 import 'widgets/lpg_cylinder_gauge.dart';
 
 void main() {
@@ -448,6 +449,7 @@ class DurationAndQuantityInputScreen extends StatefulWidget {
 class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInputScreen> {
   final Map<String, Map<String, Map<String, TextEditingController>>> _controllers = {};
   LpgCalculationResult? _calculationResult;
+  DateTime? _cylinderStartedAt;
 
   LpgCalculationResult? get calculationResult => _calculationResult;
 
@@ -607,15 +609,23 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       }
     }
 
+    final now = DateTime.now();
+    final cylinderStartedAt = _cylinderStartedAt ?? now;
+    final elapsedDays = LpgElapsedTimeCalculator.elapsedDays(
+      cylinderStartedAt: cylinderStartedAt,
+      currentTime: now,
+    );
+
     final result = LpgCalculationIntegration.fromOnboarding(
       cylinderSizeLabel: selectedCylinderSize,
       periods: periods,
-      elapsedDays: 0.0,
+      elapsedDays: elapsedDays,
     );
 
     final selectedCylinderSizeKg = _parseCylinderSizeKg(selectedCylinderSize);
 
     setState(() {
+      _cylinderStartedAt ??= now;
       _calculationResult = result;
     });
 
@@ -828,7 +838,41 @@ class DashboardScreen extends StatelessWidget {
     final remainingPercentage = calculationResult?.remainingPercentage ?? 0.0;
 
     if (calculationResult == null) {
-      throw StateError('Dashboard requires a calculation result to render remaining gas percentage.');
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Dashboard'),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.info_outline, size: 48, color: Color(0xFF0B2347)),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No calculation data available',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Complete setup to see your remaining gas estimate.',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pushNamed(context, '/setup'),
+                    child: const Text('Go to Setup'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
     }
 
     return LayoutBuilder(
