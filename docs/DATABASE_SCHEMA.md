@@ -145,13 +145,13 @@ For example:
 =
 9,000 grams
 Then:
-9,000 ÷ 300 g/hour
+9,000 ÷ 320 g/hour
 =
-30 hours
+28.125 hours
 Therefore:
-30 × 60
+28.125 × 60
 =
-1,800 estimated minutes
+1,687.5 estimated minutes
 The database only needs to know:
 size_kg = 9
 The calculation engine handles the rest.
@@ -250,10 +250,10 @@ ________________________________________
 The coefficient should not be stored in the user's database.
 It is a system-level application constant.
 MVP coefficient
-300 grams/hour
+320 grams/hour
 The calculation engine should define this as a constant.
 Conceptually:
-GAS_CONSUMPTION_RATE = 300
+GAS_CONSUMPTION_RATE = 320
 This means that if the coefficient changes in a future version, the calculation logic can be updated without modifying every user's database.
 ________________________________________
 16. Notification Table

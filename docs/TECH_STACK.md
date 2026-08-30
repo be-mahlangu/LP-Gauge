@@ -110,11 +110,11 @@ ________________________________________
 The LPG calculation engine will be implemented as a separate logical component from the UI.
 This is important because the calculation engine represents the core business logic of the application.
 Fixed coefficient
-300 g/hour
+320 g/hour
 Cylinder capacity
 Cylinder grams = Cylinder size in kg × 1,000
 Available usage hours
-Available hours = Cylinder grams ÷ 300
+Available hours = Cylinder grams ÷ 320
 Available usage minutes
 Available minutes = Available hours × 60
 Daily usage
@@ -136,9 +136,9 @@ ________________________________________
 For a 9 kg cylinder:
 9 kg = 9,000 g
 
-9,000 ÷ 300 = 30 hours
+9,000 ÷ 320 = 28.125 hours
 
-30 × 60 = 1,800 minutes
+28.125 × 60 = 1,687.5 minutes
 Therefore:
 9 kg cylinder = 1,800 estimated usage minutes
 If the user estimates:

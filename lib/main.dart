@@ -1,11 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lpg_cylinder_estimator/cylinder_start_time_storage.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 import 'package:lpg_cylinder_estimator/lpg_elapsed_time_calculator.dart';
 import 'widgets/lpg_cylinder_gauge.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final preferences = await SharedPreferences.getInstance();
+  final startTimeStorage = CylinderStartTimeStorage(preferences);
+  final restoredCylinderStartedAt = startTimeStorage.restore();
+
+  runApp(
+    MyApp(
+      startTimeStorage: startTimeStorage,
+      initialCylinderStartedAt: restoredCylinderStartedAt,
+    ),
+  );
 }
 
 double _parseCylinderSizeKg(String value) {
@@ -24,8 +36,37 @@ double _parseCylinderSizeKg(String value) {
   return parsed;
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MyApp extends StatefulWidget {
+  const MyApp({
+    super.key,
+    this.startTimeStorage,
+    this.initialCylinderStartedAt,
+    this.now = DateTime.now,
+  });
+
+  final CylinderStartTimeStorage? startTimeStorage;
+  final DateTime? initialCylinderStartedAt;
+  final DateTime Function() now;
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late DateTime? _cylinderStartedAt = widget.initialCylinderStartedAt;
+
+  Future<DateTime> _startNewCylinder() async {
+    final cylinderStartedAt = widget.now();
+    await widget.startTimeStorage?.save(cylinderStartedAt);
+
+    if (mounted) {
+      setState(() {
+        _cylinderStartedAt = cylinderStartedAt;
+      });
+    }
+
+    return cylinderStartedAt;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +116,11 @@ class MyApp extends StatelessWidget {
         '/setup': (context) => const SetupScreen(),
         '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
         '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
-        '/duration-quantity-inputs': (context) => const DurationAndQuantityInputScreen(),
+        '/duration-quantity-inputs': (context) => DurationAndQuantityInputScreen(
+              cylinderStartedAt: _cylinderStartedAt,
+              onNewCylinderStarted: _startNewCylinder,
+            now: widget.now,
+            ),
         '/dashboard': (context) => const DashboardScreen(),
       },
     );
@@ -440,7 +485,16 @@ class _CookingActivitySelectionScreenState extends State<CookingActivitySelectio
 }
 
 class DurationAndQuantityInputScreen extends StatefulWidget {
-  const DurationAndQuantityInputScreen({super.key});
+  const DurationAndQuantityInputScreen({
+    super.key,
+    required this.cylinderStartedAt,
+    required this.onNewCylinderStarted,
+    required this.now,
+  });
+
+  final DateTime? cylinderStartedAt;
+  final Future<DateTime> Function() onNewCylinderStarted;
+  final DateTime Function() now;
 
   @override
   State<DurationAndQuantityInputScreen> createState() => _DurationAndQuantityInputScreenState();
@@ -449,7 +503,6 @@ class DurationAndQuantityInputScreen extends StatefulWidget {
 class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInputScreen> {
   final Map<String, Map<String, Map<String, TextEditingController>>> _controllers = {};
   LpgCalculationResult? _calculationResult;
-  DateTime? _cylinderStartedAt;
 
   LpgCalculationResult? get calculationResult => _calculationResult;
 
@@ -609,8 +662,8 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       }
     }
 
-    final now = DateTime.now();
-    final cylinderStartedAt = _cylinderStartedAt ?? now;
+    final cylinderStartedAt = await widget.onNewCylinderStarted();
+    final now = widget.now();
     final elapsedDays = LpgElapsedTimeCalculator.elapsedDays(
       cylinderStartedAt: cylinderStartedAt,
       currentTime: now,
@@ -625,7 +678,6 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
     final selectedCylinderSizeKg = _parseCylinderSizeKg(selectedCylinderSize);
 
     setState(() {
-      _cylinderStartedAt ??= now;
       _calculationResult = result;
     });
 
