@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:lpg_cylinder_estimator/active_cylinder_configuration_storage.dart';
 import 'package:lpg_cylinder_estimator/cylinder_start_time_storage.dart';
 import 'package:lpg_cylinder_estimator/main.dart';
 
@@ -58,7 +59,7 @@ void main() {
     expect(storage.restore(), fixedRestoredTimestamp.toUtc());
   });
 
-  testWidgets('new setup captures and replaces the stored timestamp once', (tester) async {
+  testWidgets('legacy timestamp-only onboarding reuses the stored timestamp', (tester) async {
     final preferences = await SharedPreferences.getInstance();
     final storage = CylinderStartTimeStorage(preferences);
     await storage.save(fixedRestoredTimestamp);
@@ -67,6 +68,29 @@ void main() {
       MyApp(
         startTimeStorage: storage,
         initialCylinderStartedAt: storage.restore(),
+        now: () => fixedNewTimestamp,
+      ),
+    );
+    await openDurationInputs(tester);
+
+    await tester.enterText(find.byKey(const ValueKey('Breakfast_Tea/Coffee_quantity')), '2');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('Breakfast_Tea/Coffee_minutes')), '5');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Continue'));
+    await tester.pumpAndSettle();
+
+    expect(storage.restore(), fixedRestoredTimestamp.toUtc());
+  });
+
+  testWidgets('initial setup without a timestamp captures one timestamp', (tester) async {
+    final preferences = await SharedPreferences.getInstance();
+    final storage = CylinderStartTimeStorage(preferences);
+
+    await tester.pumpWidget(
+      MyApp(
+        startTimeStorage: storage,
+        configurationStorage: ActiveCylinderConfigurationStorage(preferences),
         now: () => fixedNewTimestamp,
       ),
     );

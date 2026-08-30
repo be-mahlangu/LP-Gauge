@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lpg_cylinder_estimator/active_cylinder_configuration.dart';
+import 'package:lpg_cylinder_estimator/active_cylinder_configuration_storage.dart';
 import 'package:lpg_cylinder_estimator/cylinder_start_time_storage.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
@@ -10,13 +12,44 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
   final startTimeStorage = CylinderStartTimeStorage(preferences);
+  final configurationStorage = ActiveCylinderConfigurationStorage(preferences);
   final restoredCylinderStartedAt = startTimeStorage.restore();
+  final restoredConfiguration = configurationStorage.restore();
+  final restoredCalculation = _restoreCalculation(
+    cylinderStartedAt: restoredCylinderStartedAt,
+    configuration: restoredConfiguration,
+    now: DateTime.now,
+  );
 
   runApp(
     MyApp(
       startTimeStorage: startTimeStorage,
+      configurationStorage: configurationStorage,
       initialCylinderStartedAt: restoredCylinderStartedAt,
+      initialConfiguration: restoredConfiguration,
+      initialCalculation: restoredCalculation,
     ),
+  );
+}
+
+LpgCalculationResult? _restoreCalculation({
+  required DateTime? cylinderStartedAt,
+  required ActiveCylinderConfiguration? configuration,
+  required DateTime Function() now,
+}) {
+  if (cylinderStartedAt == null || configuration == null) {
+    return null;
+  }
+
+  final elapsedDays = LpgElapsedTimeCalculator.elapsedDays(
+    cylinderStartedAt: cylinderStartedAt,
+    currentTime: now(),
+  );
+
+  return LpgCalculationIntegration.fromOnboarding(
+    cylinderSizeLabel: '${configuration.cylinderSizeKg} kg',
+    periods: configuration.periods,
+    elapsedDays: elapsedDays,
   );
 }
 
@@ -40,12 +73,18 @@ class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
     this.startTimeStorage,
+    this.configurationStorage,
     this.initialCylinderStartedAt,
+    this.initialConfiguration,
+    this.initialCalculation,
     this.now = DateTime.now,
   });
 
   final CylinderStartTimeStorage? startTimeStorage;
+  final ActiveCylinderConfigurationStorage? configurationStorage;
   final DateTime? initialCylinderStartedAt;
+  final ActiveCylinderConfiguration? initialConfiguration;
+  final LpgCalculationResult? initialCalculation;
   final DateTime Function() now;
 
   @override
@@ -54,14 +93,32 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late DateTime? _cylinderStartedAt = widget.initialCylinderStartedAt;
+  late ActiveCylinderConfiguration? _configuration = widget.initialConfiguration;
 
-  Future<DateTime> _startNewCylinder() async {
+  Future<DateTime> _ensureCylinderStarted() async {
+    if (_cylinderStartedAt != null) {
+      return _cylinderStartedAt!;
+    }
+
     final cylinderStartedAt = widget.now();
     await widget.startTimeStorage?.save(cylinderStartedAt);
 
     if (mounted) {
       setState(() {
         _cylinderStartedAt = cylinderStartedAt;
+      });
+    }
+
+    return cylinderStartedAt;
+  }
+
+  Future<DateTime> _saveConfiguration(ActiveCylinderConfiguration configuration) async {
+    final cylinderStartedAt = await _ensureCylinderStarted();
+    await widget.configurationStorage?.save(configuration);
+
+    if (mounted) {
+      setState(() {
+        _configuration = configuration;
       });
     }
 
@@ -110,7 +167,7 @@ class _MyAppState extends State<MyApp> {
           ),
         ),
       ),
-      initialRoute: '/',
+      initialRoute: widget.initialCalculation == null ? '/' : '/dashboard',
       routes: {
         '/': (context) => const HomeScreen(),
         '/setup': (context) => const SetupScreen(),
@@ -118,10 +175,13 @@ class _MyAppState extends State<MyApp> {
         '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
         '/duration-quantity-inputs': (context) => DurationAndQuantityInputScreen(
               cylinderStartedAt: _cylinderStartedAt,
-              onNewCylinderStarted: _startNewCylinder,
+              onConfigurationSaved: _saveConfiguration,
             now: widget.now,
             ),
-        '/dashboard': (context) => const DashboardScreen(),
+        '/dashboard': (context) => DashboardScreen(
+            initialCalculationResult: widget.initialCalculation,
+              initialCylinderSizeKg: _configuration?.cylinderSizeKg,
+            ),
       },
     );
   }
@@ -488,12 +548,12 @@ class DurationAndQuantityInputScreen extends StatefulWidget {
   const DurationAndQuantityInputScreen({
     super.key,
     required this.cylinderStartedAt,
-    required this.onNewCylinderStarted,
+    required this.onConfigurationSaved,
     required this.now,
   });
 
   final DateTime? cylinderStartedAt;
-  final Future<DateTime> Function() onNewCylinderStarted;
+  final Future<DateTime> Function(ActiveCylinderConfiguration configuration) onConfigurationSaved;
   final DateTime Function() now;
 
   @override
@@ -662,7 +722,11 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       }
     }
 
-    final cylinderStartedAt = await widget.onNewCylinderStarted();
+    final configuration = ActiveCylinderConfiguration(
+      cylinderSizeKg: _parseCylinderSizeKg(selectedCylinderSize),
+      periods: periods,
+    );
+    final cylinderStartedAt = await widget.onConfigurationSaved(configuration);
     final now = widget.now();
     final elapsedDays = LpgElapsedTimeCalculator.elapsedDays(
       cylinderStartedAt: cylinderStartedAt,
@@ -675,7 +739,7 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       elapsedDays: elapsedDays,
     );
 
-    final selectedCylinderSizeKg = _parseCylinderSizeKg(selectedCylinderSize);
+    final selectedCylinderSizeKg = configuration.cylinderSizeKg;
 
     setState(() {
       _calculationResult = result;
@@ -860,7 +924,14 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
 }
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({
+    super.key,
+    this.initialCalculationResult,
+    this.initialCylinderSizeKg,
+  });
+
+  final LpgCalculationResult? initialCalculationResult;
+  final double? initialCylinderSizeKg;
 
   String _formatCylinderSizeLabel(double cylinderSizeKg) {
     final formatted = cylinderSizeKg % 1 == 0
@@ -881,8 +952,8 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? const {};
-    final selectedCylinderSizeKg = (arguments['selectedCylinderSizeKg'] as num?)?.toDouble() ?? 0.0;
-    final calculationResult = arguments['calculationResult'] as LpgCalculationResult?;
+    final selectedCylinderSizeKg = (arguments['selectedCylinderSizeKg'] as num?)?.toDouble() ?? initialCylinderSizeKg ?? 0.0;
+    final calculationResult = arguments['calculationResult'] as LpgCalculationResult? ?? initialCalculationResult;
 
     final selectedCylinderLabel = _formatCylinderSizeLabel(selectedCylinderSizeKg);
     final availableMinutes = calculationResult?.availableCylinderMinutes ?? 0.0;
