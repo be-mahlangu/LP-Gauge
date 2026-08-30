@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
+import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 
 void main() {
   runApp(const MyApp());
@@ -428,6 +430,9 @@ class DurationAndQuantityInputScreen extends StatefulWidget {
 
 class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInputScreen> {
   final Map<String, Map<String, Map<String, TextEditingController>>> _controllers = {};
+  LpgCalculationResult? _calculationResult;
+
+  LpgCalculationResult? get calculationResult => _calculationResult;
 
   bool _isPositiveWholeNumber(String? value) {
     if (value == null || value.trim().isEmpty) return false;
@@ -533,6 +538,68 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
     return true;
   }
 
+  Future<void> _runCalculationIntegration() async {
+    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+    final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
+    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+        .map((period) => period.toString())
+        .toList();
+    final selectedActivities = _selectedActivitiesFromArguments(arguments);
+
+    final periods = <String, List<LpgActivityInput>>{};
+
+    for (final period in selectedPeriods) {
+      final activities = selectedActivities[period] ?? const <String>[];
+      final mappedActivities = <LpgActivityInput>[];
+
+      for (final activity in activities) {
+        final activityControllers = _controllers[period]?[activity];
+
+        if (activity == 'Tea/Coffee') {
+          final quantity = int.tryParse(activityControllers?['quantity']?.text ?? '');
+          final minutes = double.tryParse(activityControllers?['minutes']?.text ?? '');
+
+          if (quantity == null || minutes == null) {
+            return;
+          }
+
+          mappedActivities.add(
+            LpgActivityInput.teaCoffee(
+              quantity: quantity,
+              minutesPerOccurrence: minutes,
+            ),
+          );
+        } else if (activity == 'Meal' || activity == 'Water') {
+          final durationText = activityControllers?['duration']?.text ?? '';
+          final duration = double.tryParse(durationText);
+
+          if (duration == null) {
+            return;
+          }
+
+          if (activity == 'Meal') {
+            mappedActivities.add(LpgActivityInput.meal(durationMinutes: duration));
+          } else {
+            mappedActivities.add(LpgActivityInput.water(durationMinutes: duration));
+          }
+        }
+      }
+
+      if (mappedActivities.isNotEmpty) {
+        periods[period] = mappedActivities;
+      }
+    }
+
+    final result = LpgCalculationIntegration.fromOnboarding(
+      cylinderSizeLabel: selectedCylinderSize,
+      periods: periods,
+    );
+
+    setState(() {
+      _calculationResult = result;
+    });
+  }
+
   Widget _buildTextField({
     required String keyName,
     required String labelText,
@@ -558,6 +625,11 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
         .map((period) => period.toString())
         .toList();
     final selectedActivities = _selectedActivitiesFromArguments(arguments);
+    final calculationState = calculationResult;
+
+    if (calculationState != null) {
+      // Keep the calculation result in memory for future features without displaying it.
+    }
 
     _ensureControllersForArguments();
 
@@ -665,7 +737,11 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _canContinue ? () {} : null,
+                onPressed: _canContinue
+                    ? () {
+                        _runCalculationIntegration();
+                      }
+                    : null,
                 child: const Text('Continue'),
               ),
             ),
