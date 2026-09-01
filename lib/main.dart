@@ -6,6 +6,9 @@ import 'package:lpg_cylinder_estimator/cylinder_start_time_storage.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 import 'package:lpg_cylinder_estimator/lpg_elapsed_time_calculator.dart';
+import 'package:lpg_cylinder_estimator/lpg_notification_coordinator.dart';
+import 'package:lpg_cylinder_estimator/lpg_notification_service_factory.dart';
+import 'package:lpg_cylinder_estimator/lpg_notification_state_storage.dart';
 import 'widgets/lpg_cylinder_gauge.dart';
 
 Future<void> main() async {
@@ -13,6 +16,8 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   final startTimeStorage = CylinderStartTimeStorage(preferences);
   final configurationStorage = ActiveCylinderConfigurationStorage(preferences);
+  final notificationStateStorage = LpgNotificationStateStorage(preferences);
+  final notificationService = createLpgLocalNotificationService();
   final restoredCylinderStartedAt = startTimeStorage.restore();
   final restoredConfiguration = configurationStorage.restore();
   final restoredCalculation = _restoreCalculation(
@@ -20,11 +25,16 @@ Future<void> main() async {
     configuration: restoredConfiguration,
     now: DateTime.now,
   );
+  await notificationService.initialize();
 
   runApp(
     MyApp(
       startTimeStorage: startTimeStorage,
       configurationStorage: configurationStorage,
+      notificationCoordinator: LpgNotificationCoordinator(
+        stateStorage: notificationStateStorage,
+        notificationService: notificationService,
+      ),
       initialCylinderStartedAt: restoredCylinderStartedAt,
       initialConfiguration: restoredConfiguration,
       initialCalculation: restoredCalculation,
@@ -74,6 +84,7 @@ class MyApp extends StatefulWidget {
     super.key,
     this.startTimeStorage,
     this.configurationStorage,
+    this.notificationCoordinator,
     this.initialCylinderStartedAt,
     this.initialConfiguration,
     this.initialCalculation,
@@ -82,6 +93,7 @@ class MyApp extends StatefulWidget {
 
   final CylinderStartTimeStorage? startTimeStorage;
   final ActiveCylinderConfigurationStorage? configurationStorage;
+  final LpgNotificationCoordinator? notificationCoordinator;
   final DateTime? initialCylinderStartedAt;
   final ActiveCylinderConfiguration? initialConfiguration;
   final LpgCalculationResult? initialCalculation;
@@ -91,9 +103,30 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.initialCalculation != null && _cylinderStartedAt != null) {
+        widget.notificationCoordinator?.evaluate(
+          cylinderStartedAt: _cylinderStartedAt!,
+          remainingPercentage: widget.initialCalculation!.remainingPercentage,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   late DateTime? _cylinderStartedAt = widget.initialCylinderStartedAt;
   late ActiveCylinderConfiguration? _configuration = widget.initialConfiguration;
+  late LpgCalculationResult? _calculationResult = widget.initialCalculation;
 
   Future<DateTime> _ensureCylinderStarted() async {
     if (_cylinderStartedAt != null) {
@@ -112,6 +145,40 @@ class _MyAppState extends State<MyApp> {
     return cylinderStartedAt;
   }
 
+  Future<void> _evaluateCurrentCalculation() async {
+    final cylinderStartedAt = _cylinderStartedAt;
+    final configuration = _configuration;
+    if (cylinderStartedAt == null || configuration == null || widget.notificationCoordinator == null) {
+      return;
+    }
+
+    final calculation = _restoreCalculation(
+      cylinderStartedAt: cylinderStartedAt,
+      configuration: configuration,
+      now: widget.now,
+    );
+    if (calculation == null) {
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _calculationResult = calculation;
+      });
+    }
+    await widget.notificationCoordinator!.evaluate(
+      cylinderStartedAt: cylinderStartedAt,
+      remainingPercentage: calculation.remainingPercentage,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _evaluateCurrentCalculation();
+    }
+  }
+
   Future<DateTime> _saveConfiguration(ActiveCylinderConfiguration configuration) async {
     final cylinderStartedAt = await _ensureCylinderStarted();
     await widget.configurationStorage?.save(configuration);
@@ -120,6 +187,23 @@ class _MyAppState extends State<MyApp> {
       setState(() {
         _configuration = configuration;
       });
+    }
+
+    final calculation = _restoreCalculation(
+      cylinderStartedAt: cylinderStartedAt,
+      configuration: configuration,
+      now: widget.now,
+    );
+    if (calculation != null) {
+      if (mounted) {
+        setState(() {
+          _calculationResult = calculation;
+        });
+      }
+      await widget.notificationCoordinator?.evaluate(
+        cylinderStartedAt: cylinderStartedAt,
+          remainingPercentage: calculation.remainingPercentage,
+      );
     }
 
     return cylinderStartedAt;
@@ -167,7 +251,7 @@ class _MyAppState extends State<MyApp> {
           ),
         ),
       ),
-      initialRoute: widget.initialCalculation == null ? '/' : '/dashboard',
+      initialRoute: _calculationResult == null ? '/' : '/dashboard',
       routes: {
         '/': (context) => const HomeScreen(),
         '/setup': (context) => const SetupScreen(),
@@ -179,7 +263,7 @@ class _MyAppState extends State<MyApp> {
             now: widget.now,
             ),
         '/dashboard': (context) => DashboardScreen(
-            initialCalculationResult: widget.initialCalculation,
+            initialCalculationResult: _calculationResult,
               initialCylinderSizeKg: _configuration?.cylinderSizeKg,
             ),
       },
@@ -1092,6 +1176,29 @@ class DashboardScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                      Card(
+                        color: Colors.white,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Remaining gas',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${remainingPercentage.toStringAsFixed(1)}%',
+                                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                  color: const Color(0xFF0B2347),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
