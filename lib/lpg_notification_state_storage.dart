@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'lpg_notification_state.dart';
 import 'lpg_notification_threshold.dart';
+import 'lpg_error_handling.dart';
 
 class LpgNotificationStateStorage {
   const LpgNotificationStateStorage(this._preferences);
@@ -13,22 +14,32 @@ class LpgNotificationStateStorage {
 
   final SharedPreferences _preferences;
 
-  Future<void> save(LpgNotificationState state) {
-    final data = <String, dynamic>{
-      'version': _version,
-      'cylinderStartedAt': state.cylinderStartedAt.toUtc().toIso8601String(),
-      'deliveredThresholds': state.deliveredThresholds.map((threshold) => threshold.storageValue).toList(),
-    };
-    return _preferences.setString(key, jsonEncode(data));
+  /// Saves the notification state.
+  /// Does not throw; gracefully handles errors with logging.
+  Future<void> save(LpgNotificationState state) async {
+    try {
+      final data = <String, dynamic>{
+        'version': _version,
+        'cylinderStartedAt': state.cylinderStartedAt.toUtc().toIso8601String(),
+        'deliveredThresholds': state.deliveredThresholds.map((threshold) => threshold.storageValue).toList(),
+      };
+      await _preferences.setString(key, jsonEncode(data));
+    } catch (e) {
+      LpgErrorLogger.logException('LpgNotificationStateStorage.save', e as Exception);
+      // Don't throw; notification state is not critical to app functionality.
+    }
   }
 
+  /// Restores the notification state.
+  /// Returns null if not found or if the stored value is corrupted.
+  /// Does not throw; gracefully handles errors by returning null.
   LpgNotificationState? restore() {
-    final serialized = _preferences.getString(key);
-    if (serialized == null) {
-      return null;
-    }
-
     try {
+      final serialized = _preferences.getString(key);
+      if (serialized == null) {
+        return null;
+      }
+
       final decoded = jsonDecode(serialized);
       if (decoded is! Map<String, dynamic> || decoded.length != 3 || decoded['version'] != _version) {
         return null;
@@ -54,14 +65,32 @@ class LpgNotificationStateStorage {
         cylinderStartedAt: cylinderStartedAt,
         deliveredThresholds: deliveredThresholds,
       );
-    } on FormatException {
+    } on FormatException catch (e) {
+      LpgErrorLogger.logTechnicalError(
+        'LpgNotificationStateStorage.restore',
+        'Invalid date format in notification state: $e',
+      );
       return null;
-    } on TypeError {
+    } on TypeError catch (e) {
+      LpgErrorLogger.logTechnicalError(
+        'LpgNotificationStateStorage.restore',
+        'Type mismatch in notification state: $e',
+      );
+      return null;
+    } catch (e) {
+      LpgErrorLogger.logException('LpgNotificationStateStorage.restore', e as Exception);
       return null;
     }
   }
 
-  Future<void> clear() {
-    return _preferences.remove(key);
+  /// Clears the stored notification state.
+  /// Does not throw; gracefully handles errors.
+  Future<void> clear() async {
+    try {
+      await _preferences.remove(key);
+    } catch (e) {
+      LpgErrorLogger.logException('LpgNotificationStateStorage.clear', e as Exception);
+      // Don't throw; best-effort clear operation.
+    }
   }
 }

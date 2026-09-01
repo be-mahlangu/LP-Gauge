@@ -78,15 +78,33 @@ void main() {
 
     expect(find.text('Enter usage for each selected activity'), findsOneWidget);
 
+    // Button is now enabled when structure is valid (activities selected),
+    // regardless of field values. Errors are shown when Continue is clicked.
     final continueFinder = find.widgetWithText(ElevatedButton, 'Continue');
-    expect(tester.widget<ElevatedButton>(continueFinder).onPressed, isNull);
+    expect(tester.widget<ElevatedButton>(continueFinder).onPressed, isNotNull);
 
+    // Clicking Continue with empty values should show an error dialog
+    await tester.tap(continueFinder);
+    await tester.pumpAndSettle();
+    
+    // Verify error dialog appears
+    expect(find.byType(AlertDialog), findsOneWidget);
+    // The error message should be about missing quantity
+    expect(find.byWidgetPredicate(
+      (widget) => widget is Text && widget.data?.contains('quantity') == true,
+    ), findsWidgets);
+
+    // Close the error dialog
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // Enter valid values
     await tester.enterText(find.byKey(const ValueKey('Breakfast_Tea/Coffee_quantity')), '2');
     await tester.pumpAndSettle();
-    expect(tester.widget<ElevatedButton>(continueFinder).onPressed, isNull);
-
     await tester.enterText(find.byKey(const ValueKey('Breakfast_Tea/Coffee_minutes')), '10');
     await tester.pumpAndSettle();
+    
+    // Button should still be enabled
     expect(tester.widget<ElevatedButton>(continueFinder).onPressed, isNotNull);
   });
 

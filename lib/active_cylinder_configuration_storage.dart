@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lpg_cylinder_estimator/active_cylinder_configuration.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
+import 'package:lpg_cylinder_estimator/lpg_error_handling.dart';
 
 class ActiveCylinderConfigurationStorage {
   const ActiveCylinderConfigurationStorage(this._preferences);
@@ -23,39 +24,74 @@ class ActiveCylinderConfigurationStorage {
 
   final SharedPreferences _preferences;
 
-  Future<void> save(ActiveCylinderConfiguration configuration) {
-    final data = <String, dynamic>{
-      'version': _version,
-      'cylinderSizeKg': configuration.cylinderSizeKg,
-      'periods': {
-        for (final entry in configuration.periods.entries)
-          entry.key: entry.value.map(_activityToJson).toList(),
-      },
-    };
+  /// Saves the active cylinder configuration.
+  /// Throws [StorageException] if the save fails.
+  Future<void> save(ActiveCylinderConfiguration configuration) async {
+    try {
+      final data = <String, dynamic>{
+        'version': _version,
+        'cylinderSizeKg': configuration.cylinderSizeKg,
+        'periods': {
+          for (final entry in configuration.periods.entries)
+            entry.key: entry.value.map(_activityToJson).toList(),
+        },
+      };
 
-    return _preferences.setString(key, jsonEncode(data));
+      await _preferences.setString(key, jsonEncode(data));
+    } catch (e) {
+      LpgErrorLogger.logException('ActiveCylinderConfigurationStorage.save', e as Exception);
+      throw StorageException(
+        userMessage: 'Could not save your gas usage configuration. Please try again.',
+        technicalMessage: 'Failed to save cylinder configuration: $e',
+      );
+    }
   }
 
+  /// Restores the active cylinder configuration.
+  /// Returns null if not found or if the stored value is corrupted.
+  /// Does not throw; gracefully handles errors by returning null.
   ActiveCylinderConfiguration? restore() {
-    final serialized = _preferences.getString(key);
-    if (serialized == null) {
-      return null;
-    }
-
     try {
+      final serialized = _preferences.getString(key);
+      if (serialized == null) {
+        return null;
+      }
+
       final decoded = jsonDecode(serialized);
       return _configurationFromJson(decoded);
-    } on FormatException {
+    } on FormatException catch (e) {
+      LpgErrorLogger.logTechnicalError(
+        'ActiveCylinderConfigurationStorage.restore',
+        'Invalid JSON format in storage: $e',
+      );
       return null;
-    } on TypeError {
+    } on TypeError catch (e) {
+      LpgErrorLogger.logTechnicalError(
+        'ActiveCylinderConfigurationStorage.restore',
+        'Type mismatch in stored configuration: $e',
+      );
       return null;
-    } on ArgumentError {
+    } on ArgumentError catch (e) {
+      LpgErrorLogger.logTechnicalError(
+        'ActiveCylinderConfigurationStorage.restore',
+        'Invalid argument in stored configuration: $e',
+      );
+      return null;
+    } catch (e) {
+      LpgErrorLogger.logException('ActiveCylinderConfigurationStorage.restore', e as Exception);
       return null;
     }
   }
 
-  Future<void> clear() {
-    return _preferences.remove(key);
+  /// Clears the stored configuration.
+  /// Does not throw; gracefully handles errors.
+  Future<void> clear() async {
+    try {
+      await _preferences.remove(key);
+    } catch (e) {
+      LpgErrorLogger.logException('ActiveCylinderConfigurationStorage.clear', e as Exception);
+      // Don't throw; best-effort clear operation.
+    }
   }
 
   Map<String, dynamic> _activityToJson(LpgActivityInput activity) {

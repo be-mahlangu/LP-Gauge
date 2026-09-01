@@ -6,6 +6,7 @@ import 'package:lpg_cylinder_estimator/cylinder_start_time_storage.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 import 'package:lpg_cylinder_estimator/lpg_elapsed_time_calculator.dart';
+import 'package:lpg_cylinder_estimator/lpg_error_handling.dart';
 import 'package:lpg_cylinder_estimator/lpg_notification_coordinator.dart';
 import 'package:lpg_cylinder_estimator/lpg_notification_service_factory.dart';
 import 'package:lpg_cylinder_estimator/lpg_notification_state_storage.dart';
@@ -180,33 +181,63 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<DateTime> _saveConfiguration(ActiveCylinderConfiguration configuration) async {
-    final cylinderStartedAt = await _ensureCylinderStarted();
-    await widget.configurationStorage?.save(configuration);
+    try {
+      final cylinderStartedAt = await _ensureCylinderStarted();
+      await widget.configurationStorage?.save(configuration);
 
-    if (mounted) {
-      setState(() {
-        _configuration = configuration;
-      });
-    }
-
-    final calculation = _restoreCalculation(
-      cylinderStartedAt: cylinderStartedAt,
-      configuration: configuration,
-      now: widget.now,
-    );
-    if (calculation != null) {
       if (mounted) {
         setState(() {
-          _calculationResult = calculation;
+          _configuration = configuration;
         });
       }
-      await widget.notificationCoordinator?.evaluate(
-        cylinderStartedAt: cylinderStartedAt,
-          remainingPercentage: calculation.remainingPercentage,
-      );
-    }
 
-    return cylinderStartedAt;
+      final calculation = _restoreCalculation(
+        cylinderStartedAt: cylinderStartedAt,
+        configuration: configuration,
+        now: widget.now,
+      );
+      if (calculation != null) {
+        if (mounted) {
+          setState(() {
+            _calculationResult = calculation;
+          });
+        }
+        await widget.notificationCoordinator?.evaluate(
+          cylinderStartedAt: cylinderStartedAt,
+          remainingPercentage: calculation.remainingPercentage,
+        );
+      }
+
+      return cylinderStartedAt;
+    } on StorageException catch (e) {
+      if (mounted) {
+        _showErrorDialog(e.userMessage);
+      }
+      LpgErrorLogger.logTechnicalError('_saveConfiguration', e.technicalMessage);
+      rethrow;
+    } catch (e) {
+      if (mounted) {
+        _showErrorDialog('An unexpected error occurred. Please try again.');
+      }
+      LpgErrorLogger.logException('_saveConfiguration', e as Exception);
+      rethrow;
+    }
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Error'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -650,18 +681,6 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
 
   LpgCalculationResult? get calculationResult => _calculationResult;
 
-  bool _isPositiveWholeNumber(String? value) {
-    if (value == null || value.trim().isEmpty) return false;
-    final parsed = int.tryParse(value.trim());
-    return parsed != null && parsed > 0;
-  }
-
-  bool _isPositiveNumber(String? value) {
-    if (value == null || value.trim().isEmpty) return false;
-    final parsed = double.tryParse(value.trim());
-    return parsed != null && parsed > 0;
-  }
-
   Map<String, List<String>> _selectedActivitiesFromArguments(Map<String, dynamic>? arguments) {
     final selectedActivities = arguments?['selectedActivities'] as Map<String, dynamic>? ?? <String, dynamic>{};
     final mapped = <String, List<String>>{};
@@ -713,20 +732,6 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
     }
   }
 
-  bool _isActivityValid(String period, String activity) {
-    final controllers = _controllers[period]?[activity];
-    if (controllers == null) {
-      return false;
-    }
-
-    if (activity == 'Tea/Coffee') {
-      return _isPositiveWholeNumber(controllers['quantity']?.text) &&
-          _isPositiveNumber(controllers['minutes']?.text);
-    }
-
-    return _isPositiveNumber(controllers['duration']?.text);
-  }
-
   bool get _canContinue {
     final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
     final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
@@ -734,6 +739,8 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
         .toList();
     final selectedActivities = _selectedActivitiesFromArguments(arguments);
 
+    // Only check that required structure is present.
+    // Field value validation happens in _runCalculationIntegration().
     if (selectedPeriods.isEmpty) {
       return false;
     }
@@ -743,103 +750,139 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       if (activities.isEmpty) {
         return false;
       }
-
-      for (final activity in activities) {
-        if (!_isActivityValid(period, activity)) {
-          return false;
-        }
-      }
     }
 
     return true;
   }
 
   Future<void> _runCalculationIntegration() async {
-    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
-    final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
-    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
-        .map((period) => period.toString())
-        .toList();
-    final selectedActivities = _selectedActivitiesFromArguments(arguments);
+    try {
+      final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+      final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
+      final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+          .map((period) => period.toString())
+          .toList();
+      final selectedActivities = _selectedActivitiesFromArguments(arguments);
 
-    final periods = <String, List<LpgActivityInput>>{};
+      // Validate that periods and activities are properly configured
+      LpgInputValidator.validatePeriodsSelected(selectedPeriods);
+      for (final period in selectedPeriods) {
+        LpgInputValidator.validateActivitiesConfigured(period, selectedActivities);
+      }
 
-    for (final period in selectedPeriods) {
-      final activities = selectedActivities[period] ?? const <String>[];
-      final mappedActivities = <LpgActivityInput>[];
+      final periods = <String, List<LpgActivityInput>>{};
 
-      for (final activity in activities) {
-        final activityControllers = _controllers[period]?[activity];
+      for (final period in selectedPeriods) {
+        final activities = selectedActivities[period] ?? const <String>[];
+        final mappedActivities = <LpgActivityInput>[];
 
-        if (activity == 'Tea/Coffee') {
-          final quantity = int.tryParse(activityControllers?['quantity']?.text ?? '');
-          final minutes = double.tryParse(activityControllers?['minutes']?.text ?? '');
+        for (final activity in activities) {
+          final activityControllers = _controllers[period]?[activity];
 
-          if (quantity == null || minutes == null) {
-            return;
+          if (activity == 'Tea/Coffee') {
+            final quantityText = activityControllers?['quantity']?.text;
+            final minutesText = activityControllers?['minutes']?.text;
+
+            // Validate using the validator
+            final quantity = LpgInputValidator.validateQuantity(quantityText, 'Tea/Coffee quantity');
+            final minutes = LpgInputValidator.validateDuration(minutesText, 'Tea/Coffee minutes');
+
+            mappedActivities.add(
+              LpgActivityInput.teaCoffee(
+                quantity: quantity,
+                minutesPerOccurrence: minutes,
+              ),
+            );
+          } else if (activity == 'Meal' || activity == 'Water') {
+            final durationText = activityControllers?['duration']?.text;
+
+            // Validate using the validator
+            final duration = LpgInputValidator.validateDuration(durationText, activity);
+
+            if (activity == 'Meal') {
+              mappedActivities.add(LpgActivityInput.meal(durationMinutes: duration));
+            } else {
+              mappedActivities.add(LpgActivityInput.water(durationMinutes: duration));
+            }
           }
+        }
 
-          mappedActivities.add(
-            LpgActivityInput.teaCoffee(
-              quantity: quantity,
-              minutesPerOccurrence: minutes,
-            ),
-          );
-        } else if (activity == 'Meal' || activity == 'Water') {
-          final durationText = activityControllers?['duration']?.text ?? '';
-          final duration = double.tryParse(durationText);
-
-          if (duration == null) {
-            return;
-          }
-
-          if (activity == 'Meal') {
-            mappedActivities.add(LpgActivityInput.meal(durationMinutes: duration));
-          } else {
-            mappedActivities.add(LpgActivityInput.water(durationMinutes: duration));
-          }
+        if (mappedActivities.isNotEmpty) {
+          periods[period] = mappedActivities;
         }
       }
 
-      if (mappedActivities.isNotEmpty) {
-        periods[period] = mappedActivities;
+      final configuration = ActiveCylinderConfiguration(
+        cylinderSizeKg: _parseCylinderSizeKg(selectedCylinderSize),
+        periods: periods,
+      );
+      final cylinderStartedAt = await widget.onConfigurationSaved(configuration);
+      final now = widget.now();
+      final elapsedDays = LpgElapsedTimeCalculator.elapsedDays(
+        cylinderStartedAt: cylinderStartedAt,
+        currentTime: now,
+      );
+
+      final result = LpgCalculationIntegration.fromOnboarding(
+        cylinderSizeLabel: selectedCylinderSize,
+        periods: periods,
+        elapsedDays: elapsedDays,
+      );
+
+      final selectedCylinderSizeKg = configuration.cylinderSizeKg;
+
+      setState(() {
+        _calculationResult = result;
+      });
+
+      if (!mounted) {
+        return;
       }
+
+      await Navigator.pushReplacementNamed(
+        context,
+        '/dashboard',
+        arguments: {
+          'selectedCylinderSizeKg': selectedCylinderSizeKg,
+          'calculationResult': result,
+        },
+      );
+    } on InvalidCookingTimeException catch (e) {
+      if (mounted) {
+        _showErrorDialog(e.userMessage);
+      }
+      LpgErrorLogger.logTechnicalError('_runCalculationIntegration', e.technicalMessage);
+    } on MissingInputException catch (e) {
+      if (mounted) {
+        _showErrorDialog(e.userMessage);
+      }
+      LpgErrorLogger.logTechnicalError('_runCalculationIntegration', e.technicalMessage);
+    } on StorageException catch (e) {
+      if (mounted) {
+        _showErrorDialog(e.userMessage);
+      }
+      LpgErrorLogger.logTechnicalError('_runCalculationIntegration', e.technicalMessage);
+    } catch (e) {
+      if (mounted) {
+        _showErrorDialog('An unexpected error occurred. Please check your input and try again.');
+      }
+      LpgErrorLogger.logException('_runCalculationIntegration', e as Exception);
     }
+  }
 
-    final configuration = ActiveCylinderConfiguration(
-      cylinderSizeKg: _parseCylinderSizeKg(selectedCylinderSize),
-      periods: periods,
-    );
-    final cylinderStartedAt = await widget.onConfigurationSaved(configuration);
-    final now = widget.now();
-    final elapsedDays = LpgElapsedTimeCalculator.elapsedDays(
-      cylinderStartedAt: cylinderStartedAt,
-      currentTime: now,
-    );
-
-    final result = LpgCalculationIntegration.fromOnboarding(
-      cylinderSizeLabel: selectedCylinderSize,
-      periods: periods,
-      elapsedDays: elapsedDays,
-    );
-
-    final selectedCylinderSizeKg = configuration.cylinderSizeKg;
-
-    setState(() {
-      _calculationResult = result;
-    });
-
-    if (!mounted) {
-      return;
-    }
-
-    await Navigator.pushReplacementNamed(
-      context,
-      '/dashboard',
-      arguments: {
-        'selectedCylinderSizeKg': selectedCylinderSizeKg,
-        'calculationResult': result,
-      },
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Error'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
     );
   }
 
