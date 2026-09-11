@@ -64,9 +64,7 @@ void main() {
   testWidgets('Duration and quantity inputs require valid values before continuing', (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
-    await tester.tap(find.text('Go to Setup'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('9 kg'));
+    await tester.tap(find.text('2 kg'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -114,10 +112,14 @@ void main() {
   });
 
   testWidgets('Continue on the inputs screen navigates to the dashboard with the calculated result', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
 
-    await tester.tap(find.text('Go to Setup'));
-    await tester.pumpAndSettle();
+    
     await tester.tap(find.text('9 kg'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
@@ -147,7 +149,14 @@ void main() {
     await tester.tap(continueFinder);
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('LP Gauge'), findsOneWidget);
+
+    await tester.drag(
+    find.byType(PageView),
+    const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('9 kg'), findsOneWidget);
   });
 
@@ -194,11 +203,18 @@ void main() {
     await tester.tap(find.text('Open dashboard'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('LP Gauge'), findsOneWidget);
+
+    await tester.drag(
+      find.byType(PageView),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('9 kg'), findsOneWidget);
     expect(find.text('1687.5 minutes'), findsOneWidget);
     expect(find.text('60 minutes'), findsOneWidget);
-  });
+    });
 
   testWidgets(
   'App opens Setup when no active cylinder is configured',
