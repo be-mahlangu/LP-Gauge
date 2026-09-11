@@ -37,9 +37,7 @@ void main() {
   testWidgets('Cooking activity selection requires one activity per selected period', (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
-    await tester.tap(find.text('Go to Setup'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('9 kg'));
+    await tester.tap(find.text('2 kg'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
