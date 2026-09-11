@@ -208,7 +208,14 @@ void main() {
     await tester.tap(find.text('Open dashboard'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('LP Gauge'), findsOneWidget);
+
+    await tester.drag(
+      find.byType(PageView),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('9 kg'), findsOneWidget);
     expect(find.text('1687.5 minutes'), findsOneWidget);
     expect(find.text('60 minutes'), findsOneWidget);
