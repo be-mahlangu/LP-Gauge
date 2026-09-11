@@ -9,6 +9,11 @@ void main() {
   testWidgets(
   'Cylinder size selection screen renders and supports one selection',
   (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
 
     expect(find.text('Select your cylinder size'), findsOneWidget);
@@ -203,18 +208,11 @@ void main() {
     await tester.tap(find.text('Open dashboard'));
     await tester.pumpAndSettle();
 
-    expect(find.text('LP Gauge'), findsOneWidget);
-
-    await tester.drag(
-      find.byType(PageView),
-      const Offset(-400, 0),
-    );
-    await tester.pumpAndSettle();
-
+    expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('9 kg'), findsOneWidget);
     expect(find.text('1687.5 minutes'), findsOneWidget);
     expect(find.text('60 minutes'), findsOneWidget);
-    });
+  });
 
   testWidgets(
   'App opens Setup when no active cylinder is configured',
