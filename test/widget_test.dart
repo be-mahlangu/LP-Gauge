@@ -6,7 +6,9 @@ import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 import 'package:lpg_cylinder_estimator/main.dart';
 
 void main() {
-  testWidgets('Cylinder size selection screen renders and supports one selection', (WidgetTester tester) async {
+  testWidgets(
+  'Cylinder size selection screen renders and supports one selection',
+  (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
     expect(find.text('Select your cylinder size'), findsOneWidget);
@@ -14,16 +16,24 @@ void main() {
     expect(find.text('3 kg'), findsOneWidget);
     expect(find.text('5 kg'), findsOneWidget);
     expect(find.text('9 kg'), findsOneWidget);
-    expect(find.text('14 kg'), findsOneWidget);
-    expect(find.text('19 kg'), findsOneWidget);
 
     await tester.tap(find.text('9 kg'));
     await tester.pumpAndSettle();
 
     expect(find.text('9 kg'), findsOneWidget);
     expect(find.text('2 kg'), findsOneWidget);
-  });
 
+    await tester.scrollUntilVisible(
+      find.text('14 kg'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('14 kg'), findsOneWidget);
+    expect(find.text('19 kg'), findsOneWidget);
+  },
+);
   testWidgets('Cooking activity selection requires one activity per selected period', (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
