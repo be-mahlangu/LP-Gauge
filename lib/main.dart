@@ -10,7 +10,7 @@ import 'package:lpg_cylinder_estimator/lpg_error_handling.dart';
 import 'package:lpg_cylinder_estimator/lpg_notification_coordinator.dart';
 import 'package:lpg_cylinder_estimator/lpg_notification_service_factory.dart';
 import 'package:lpg_cylinder_estimator/lpg_notification_state_storage.dart';
-import 'widgets/lpg_cylinder_gauge.dart';
+import 'widgets/lpg_custom_cylinder.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -204,7 +204,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         }
         await widget.notificationCoordinator?.evaluate(
           cylinderStartedAt: cylinderStartedAt,
-          remainingPercentage: calculation.remainingPercentage,
+            remainingPercentage: calculation.remainingPercentage,
         );
       }
 
@@ -238,6 +238,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ],
       ),
     );
+  }
+
+  void _handleEditSetup() {
+    // Navigate to setup flow to edit existing configuration
+    Navigator.pushNamed(context, '/setup');
   }
 
   @override
@@ -282,9 +287,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           ),
         ),
       ),
-      initialRoute: _calculationResult == null ? '/' : '/dashboard',
+      initialRoute: _calculationResult == null ? '/setup' : '/dashboard',
       routes: {
-        '/': (context) => const HomeScreen(),
         '/setup': (context) => const SetupScreen(),
         '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
         '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
@@ -296,49 +300,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/dashboard': (context) => DashboardScreen(
             initialCalculationResult: _calculationResult,
               initialCylinderSizeKg: _configuration?.cylinderSizeKg,
+              cylinderStartedAt: _cylinderStartedAt,
+              currentConfiguration: _configuration,
+              onEditSetup: _handleEditSetup,
             ),
       },
-    );
-  }
-}
-
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('LP Gauge'),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'LP Gauge',
-              style: textTheme.displayLarge,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Home placeholder',
-              style: textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.pushNamed(context, '/setup'),
-              child: const Text('Go to Setup'),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => Navigator.pushNamed(context, '/dashboard'),
-              child: const Text('Go to Dashboard'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -361,54 +327,74 @@ class _SetupScreenState extends State<SetupScreen> {
         title: const Text('Setup'),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 8),
+            // Progress indicator
+            Text(
+              '1 of 4',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               'Select your cylinder size',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             Expanded(
-              child: ListView.separated(
-                itemCount: cylinderSizes.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final size = cylinderSizes[index];
+              child: GridView.count(
+                crossAxisCount: 2,
+                childAspectRatio: 1.1,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                children: cylinderSizes.map((size) {
                   final isSelected = selectedSize == size;
-
-                  return Card(
-                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: isSelected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outline,
-                        width: 1,
-                      ),
-                    ),
-                    child: ListTile(
-                      title: Text(
-                        size,
-                        style: TextStyle(
-                          color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        selectedSize = size;
+                      });
+                    },
+                    child: Card(
+                      color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outline,
+                          width: 1,
                         ),
                       ),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle, color: Colors.white)
-                          : null,
-                      onTap: () {
-                        setState(() {
-                          selectedSize = size;
-                        });
-                      },
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (isSelected)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Icon(Icons.check_circle, 
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            Text(
+                              size,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   );
-                },
+                }).toList(),
               ),
             ),
             const SizedBox(height: 16),
@@ -451,28 +437,30 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cooking Periods'),
+        title: const Text('Setup'),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 8),
+            // Progress indicator
+            Text(
+              '2 of 4',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               'When do you normally use your gas stove?',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Selected cylinder: $selectedCylinderSize',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             Expanded(
               child: ListView.separated(
                 itemCount: cookingPeriods.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                separatorBuilder: (context, index) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final period = cookingPeriods[index];
                   final isSelected = selectedPeriods.contains(period);
@@ -566,70 +554,84 @@ class _CookingActivitySelectionScreenState extends State<CookingActivitySelectio
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cooking Activities'),
+        title: const Text('Setup'),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 8),
+            // Progress indicator
+            Text(
+              '3 of 4',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               'Select activities for each cooking period',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Selected cylinder: $selectedCylinderSize',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: ListView(
-                children: selectedPeriods.map((period) {
-                  final selectedActivities = activitySelections[period] ?? <String>{};
+            const SizedBox(height: 24),
+              Expanded(
+  child: ListView.separated(
+    itemCount: selectedPeriods.length,
+    separatorBuilder: (context, index) =>
+        const SizedBox(height: 24),
+    itemBuilder: (context, index) {
+      final period = selectedPeriods[index];
+      final selectedActivities =
+          activitySelections[period] ?? <String>{};
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              period,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 12),
-                            ...activities.map((activity) {
-                              final isSelected = selectedActivities.contains(activity);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            period,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+          ),
+          const SizedBox(height: 12),
+          ...activities.map((activity) {
+            final isSelected =
+                selectedActivities.contains(activity);
 
-                              return CheckboxListTile(
-                                value: isSelected,
-                                title: Text(activity),
-                                controlAffinity: ListTileControlAffinity.leading,
-                                contentPadding: EdgeInsets.zero,
-                                onChanged: (bool? value) {
-                                  setState(() {
-                                    final selectedSet = activitySelections.putIfAbsent(period, () => <String>{});
-                                    if (value == true) {
-                                      selectedSet.add(activity);
-                                    } else {
-                                      selectedSet.remove(activity);
-                                    }
-                                  });
-                                },
-                              );
-                            }),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+            return Padding(
+              padding: const EdgeInsets.only(
+                left: 8,
+                bottom: 12,
               ),
-            ),
+              child: CheckboxListTile(
+                value: isSelected,
+                title: Text(activity),
+                controlAffinity:
+                    ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                onChanged: (bool? value) {
+                  setState(() {
+                    final selectedSet =
+                        activitySelections.putIfAbsent(
+                      period,
+                      () => <String>{},
+                    );
+
+                    if (value == true) {
+                      selectedSet.add(activity);
+                    } else {
+                      selectedSet.remove(activity);
+                    }
+                  });
+                },
+              ),
+            );
+          }),
+        ],
+      );
+    },
+  ),
+),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -906,7 +908,7 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
   @override
   Widget build(BuildContext context) {
     final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
-    final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
+    
     final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
         .map((period) => period.toString())
         .toList();
@@ -921,102 +923,122 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Duration & Quantity'),
+        title: const Text('Setup'),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 8),
+            // Progress indicator
+            Text(
+              '4 of 4',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               'Enter usage for each selected activity',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Selected cylinder: $selectedCylinderSize',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             Expanded(
-              child: ListView(
-                children: selectedPeriods.map((period) {
+              child: ListView.separated(
+                separatorBuilder: (context, index) => const SizedBox(height: 28),
+                itemCount: selectedPeriods.length,
+                itemBuilder: (context, periodIndex) {
+                  final period = selectedPeriods[periodIndex];
                   final activities = selectedActivities[period] ?? const <String>[];
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        period,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ...activities.map((activity) {
+                        final activityControllers = _controllers[period]?[activity] ?? const <String, TextEditingController>{};
+
+                        if (activity == 'Tea/Coffee') {
+                          final quantityController = activityControllers['quantity'];
+                          final minutesController = activityControllers['minutes'];
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tea / Coffee',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'How many?',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context).colorScheme.outline,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              _buildTextField(
+                                keyName: '${period}_Tea/Coffee_quantity',
+                                labelText: 'Quantity',
+                                controller: quantityController,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'Minutes each',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context).colorScheme.outline,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              _buildTextField(
+                                keyName: '${period}_Tea/Coffee_minutes',
+                                labelText: 'Minutes',
+                                controller: minutesController,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                          );
+                        }
+
+                        final durationController = activityControllers['duration'];
+
+                        return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              period,
-                              style: Theme.of(context).textTheme.titleLarge,
+                              activity,
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             const SizedBox(height: 12),
-                            ...activities.map((activity) {
-                              final activityControllers = _controllers[period]?[activity] ?? const <String, TextEditingController>{};
-
-                              if (activity == 'Tea/Coffee') {
-                                final quantityController = activityControllers['quantity'];
-                                final minutesController = activityControllers['minutes'];
-
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        activity,
-                                        style: Theme.of(context).textTheme.titleMedium,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      _buildTextField(
-                                        keyName: '${period}_Tea/Coffee_quantity',
-                                        labelText: 'Quantity (cups/uses)',
-                                        controller: quantityController,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      _buildTextField(
-                                        keyName: '${period}_Tea/Coffee_minutes',
-                                        labelText: 'Minutes per occurrence',
-                                        controller: minutesController,
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }
-
-                              final durationController = activityControllers['duration'];
-
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      activity,
-                                      style: Theme.of(context).textTheme.titleMedium,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    _buildTextField(
-                                      keyName: '${period}_${activity}_duration',
-                                      labelText: 'Duration (minutes)',
-                                      controller: durationController,
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
+                            Text(
+                              'Duration (minutes)',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            _buildTextField(
+                              keyName: '${period}_${activity}_duration',
+                              labelText: 'Duration',
+                              controller: durationController,
+                            ),
+                            const SizedBox(height: 16),
                           ],
-                        ),
-                      ),
-                    ),
+                        );
+                      }),
+                    ],
                   );
-                }).toList(),
+                },
               ),
             ),
             const SizedBox(height: 16),
@@ -1050,21 +1072,46 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
   }
 }
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     this.initialCalculationResult,
     this.initialCylinderSizeKg,
+    this.cylinderStartedAt,
+    this.currentConfiguration,
+    this.onEditSetup,
   });
 
   final LpgCalculationResult? initialCalculationResult;
   final double? initialCylinderSizeKg;
+  final DateTime? cylinderStartedAt;
+  final ActiveCylinderConfiguration? currentConfiguration;
+  final VoidCallback? onEditSetup;
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  late PageController _pageController;
+  int _currentPageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   String _formatCylinderSizeLabel(double cylinderSizeKg) {
     final formatted = cylinderSizeKg % 1 == 0
         ? cylinderSizeKg.toInt().toString()
         : cylinderSizeKg.toString();
-
     return '$formatted kg';
   }
 
@@ -1072,25 +1119,25 @@ class DashboardScreen extends StatelessWidget {
     final formatted = minutes % 1 == 0
         ? minutes.toInt().toString()
         : minutes.toString();
-
     return '$formatted minutes';
+  }
+
+  String _getWarningText(double percentage) {
+    if (percentage <= 5.0) return 'Critical';
+    if (percentage <= 15.0) return 'Low';
+    return '';
   }
 
   @override
   Widget build(BuildContext context) {
     final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? const {};
-    final selectedCylinderSizeKg = (arguments['selectedCylinderSizeKg'] as num?)?.toDouble() ?? initialCylinderSizeKg ?? 0.0;
-    final calculationResult = arguments['calculationResult'] as LpgCalculationResult? ?? initialCalculationResult;
-
-    final selectedCylinderLabel = _formatCylinderSizeLabel(selectedCylinderSizeKg);
-    final availableMinutes = calculationResult?.availableCylinderMinutes ?? 0.0;
-    final dailyUsageMinutes = calculationResult?.totalDailyUsageMinutes ?? 0.0;
-    final remainingPercentage = calculationResult?.remainingPercentage ?? 0.0;
+    final selectedCylinderSizeKg = (arguments['selectedCylinderSizeKg'] as num?)?.toDouble() ?? widget.initialCylinderSizeKg ?? 0.0;
+    final calculationResult = arguments['calculationResult'] as LpgCalculationResult? ?? widget.initialCalculationResult;
 
     if (calculationResult == null) {
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Dashboard'),
+          title: const Text('LP Gauge'),
         ),
         body: SafeArea(
           child: Center(
@@ -1125,130 +1172,219 @@ class DashboardScreen extends StatelessWidget {
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final gaugeWidth = (constraints.maxWidth * 0.42).clamp(120.0, 180.0).toDouble();
-        final gaugeHeight = (gaugeWidth * 1.42).clamp(180.0, 260.0).toDouble();
+    final selectedCylinderLabel = _formatCylinderSizeLabel(selectedCylinderSizeKg);
+    final availableMinutes = calculationResult.availableCylinderMinutes;
+    final dailyUsageMinutes = calculationResult.totalDailyUsageMinutes;
+    final remainingPercentage = calculationResult.remainingPercentage;
+    final warningText = _getWarningText(remainingPercentage);
 
-        return Scaffold(
-          backgroundColor: const Color(0xFFF4F5F7),
-          appBar: AppBar(
-            title: const Text('Dashboard'),
-          ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('LP Gauge'),
+      ),
+      body: SafeArea(
+        child: PageView(
+          controller: _pageController,
+          onPageChanged: (index) {
+            setState(() {
+              _currentPageIndex = index;
+            });
+          },
+          children: [
+            // Page 1: Gas Level Display
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Center(
-                      child: LpgCylinderGauge(
-                        fillPercentage: remainingPercentage,
-                        width: gaugeWidth,
-                        height: gaugeHeight,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Cylinder Size',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              selectedCylinderLabel,
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: const Color(0xFF0B2347),
-                              ),
-                            ),
-                          ],
+                    Expanded(
+                      child: Center(
+                        child: LpgCustomCylinder(
+                          fillPercentage: remainingPercentage,
+                          width: 120,
+                          height: 170,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Available cylinder runtime',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _formatMinutes(availableMinutes),
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: const Color(0xFF0B2347),
-                              ),
-                            ),
-                          ],
-                        ),
+                    const SizedBox(height: 32),
+                    Text(
+                      '${remainingPercentage.toStringAsFixed(1)}%',
+                      style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Daily usage',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _formatMinutes(dailyUsageMinutes),
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: const Color(0xFF0B2347),
-                              ),
-                            ),
-                          ],
-                        ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'remaining',
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontSize: 20,
+                        fontWeight: FontWeight.normal,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                      Card(
-                        color: Colors.white,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Remaining gas',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${remainingPercentage.toStringAsFixed(1)}%',
-                                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                  color: const Color(0xFF0B2347),
-                                ),
-                              ),
-                            ],
+                    if (warningText.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        warningText,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: remainingPercentage <= 5.0
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFFF59E0B),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 40),
+                    // Page indicator: ● ○
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _currentPageIndex == 0
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outlineVariant,
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _currentPageIndex == 1
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ),
-          ),
-        );
-      },
+            // Page 2: Usage Details
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Usage details',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 32),
+                    // Cylinder size
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Cylinder size',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          selectedCylinderLabel,
+                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            fontSize: 24,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
+                    // Estimated runtime
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Estimated runtime',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _formatMinutes(availableMinutes),
+                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            fontSize: 24,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
+                    // Daily usage
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Daily usage',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _formatMinutes(dailyUsageMinutes),
+                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            fontSize: 24,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 40),
+                    // Edit setup button (secondary action)
+                    SizedBox(
+                      width: double.infinity,
+                      child: TextButton(
+                        onPressed: widget.onEditSetup,
+                        child: const Text('Edit setup'),
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                    // Page indicator: ○ ●
+                    Center(
+                      child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _currentPageIndex == 0
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.outlineVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _currentPageIndex == 1
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.outlineVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
+

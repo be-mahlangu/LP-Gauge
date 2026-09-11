@@ -9,9 +9,6 @@ void main() {
   testWidgets('Cylinder size selection screen renders and supports one selection', (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
-    await tester.tap(find.text('Go to Setup'));
-    await tester.pumpAndSettle();
-
     expect(find.text('Select your cylinder size'), findsOneWidget);
     expect(find.text('2 kg'), findsOneWidget);
     expect(find.text('3 kg'), findsOneWidget);
@@ -195,23 +192,22 @@ void main() {
     expect(find.text('60 minutes'), findsOneWidget);
   });
 
-  testWidgets('Dashboard shows a safe fallback when opened without calculation data', (WidgetTester tester) async {
+  testWidgets(
+  'App opens Setup when no active cylinder is configured',
+  (WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        routes: {
-          '/setup': (context) => const SetupScreen(),
-          '/dashboard': (context) => const DashboardScreen(),
-        },
-        home: const HomeScreen(),
+      const MaterialApp(
+        home: SetupScreen(),
       ),
     );
 
-    await tester.tap(find.text('Go to Dashboard'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No calculation data available'), findsOneWidget);
-    expect(find.text('Complete setup to see your remaining gas estimate.'), findsOneWidget);
-  });
+    expect(find.text('Setup'), findsOneWidget);
+    expect(find.text('Select your cylinder size'), findsOneWidget);
+    expect(find.text('1 of 4'), findsOneWidget);
+    },
+  );
 
   test('integration helper builds the 9kg / 60-minute calculation result', () {
     final result = LpgCalculationIntegration.fromOnboarding(

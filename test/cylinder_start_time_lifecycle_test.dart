@@ -10,10 +10,9 @@ final fixedRestoredTimestamp = DateTime(2026, 8, 1, 9);
 final fixedNewTimestamp = DateTime(2026, 8, 30, 9);
 
 Future<void> openDurationInputs(WidgetTester tester) async {
-  await tester.tap(find.text('Go to Setup'));
+ await tester.tap(find.text('2 kg'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('9 kg'));
-  await tester.pumpAndSettle();
+  
   await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Breakfast'));
@@ -119,9 +118,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Home placeholder'), findsOneWidget);
-    expect(find.text('Dashboard'), findsNothing);
-    expect(find.text('Go to Setup'), findsOneWidget);
+    expect(find.text('Setup'), findsOneWidget);
+    expect(find.text('Select your cylinder size'), findsOneWidget);
+    expect(find.text('1 of 4'), findsOneWidget);
     expect(storage.restore(), fixedRestoredTimestamp.toUtc());
   });
 }
