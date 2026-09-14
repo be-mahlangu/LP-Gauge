@@ -1175,8 +1175,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final selectedCylinderLabel = _formatCylinderSizeLabel(selectedCylinderSizeKg);
     final availableMinutes = calculationResult.availableCylinderMinutes;
     final dailyUsageMinutes = calculationResult.totalDailyUsageMinutes;
+    final remainingMinutes = calculationResult.remainingMinutes;
     final remainingPercentage = calculationResult.remainingPercentage;
     final warningText = _getWarningText(remainingPercentage);
+
+    final remainingDays = dailyUsageMinutes > 0
+      ? remainingMinutes / dailyUsageMinutes
+      : 0.0;
+
+    final remainingDaysText = remainingDays < 1 && remainingDays > 0
+      ? 'Less than 1 day left'
+      : 'Approximately ${remainingDays.round()} days left';
 
     return Scaffold(
       appBar: AppBar(
@@ -1237,32 +1246,31 @@ Center(
           ),
         ),
 
-        const SizedBox(height: 32),
+const SizedBox(height: 20),
 
-        Text(
-          '${remainingPercentage.toStringAsFixed(1)}%',
-          style: Theme.of(context)
-              .textTheme
-              .displayLarge
-              ?.copyWith(
-                fontSize: 48,
-                fontWeight: FontWeight.w700,
-              ),
-        ),
+Text(
+  '${remainingPercentage.toStringAsFixed(0)}%',
+  style: Theme.of(context)
+      .textTheme
+      .displayLarge
+      ?.copyWith(
+        fontSize: 36,
+        fontWeight: FontWeight.w700,
+      ),
+),
 
-        const SizedBox(height: 8),
+const SizedBox(height: 12),
 
-        Text(
-          'remaining',
-          style: Theme.of(context)
-              .textTheme
-              .headlineMedium
-              ?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.normal,
-              ),
-        ),
-
+Text(
+  remainingDaysText,
+  style: Theme.of(context)
+      .textTheme
+      .bodyLarge
+      ?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: const Color(0xFF3D485E),
+      ),
+),
         if (warningText.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(
