@@ -1192,199 +1192,280 @@ class _DashboardScreenState extends State<DashboardScreen> {
           },
           children: [
             // Page 1: Gas Level Display
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Center(
-                        child: LpgCustomCylinder(
-                          fillPercentage: remainingPercentage,
-                          width: 120,
-                          height: 170,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    Text(
-                      '${remainingPercentage.toStringAsFixed(1)}%',
-                      style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        fontSize: 48,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'remaining',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                    if (warningText.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        warningText,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: remainingPercentage <= 5.0
-                              ? const Color(0xFFDC2626)
-                              : const Color(0xFFF59E0B),
+Center(
+  child: Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: 24,
+      vertical: 32,
+    ),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const cylinderAspectRatio = 1.42;
+
+              final widthFromScreen =
+                  constraints.maxWidth * 0.48;
+
+              final widthFromHeight =
+                  (constraints.maxHeight * 0.72) /
+                      cylinderAspectRatio;
+
+              final responsiveWidth =
+                  widthFromScreen < widthFromHeight
+                      ? widthFromScreen
+                      : widthFromHeight;
+
+              final cylinderWidth =
+                  responsiveWidth
+                      .clamp(120.0, 220.0)
+                      .toDouble();
+
+              final cylinderHeight =
+                  cylinderWidth * cylinderAspectRatio;
+
+              return Center(
+                child: LpgCustomCylinder(
+                  fillPercentage: remainingPercentage,
+                  width: cylinderWidth,
+                  height: cylinderHeight,
+                ),
+              );
+            },
+          ),
+        ),
+
+        const SizedBox(height: 32),
+
+        Text(
+          '${remainingPercentage.toStringAsFixed(1)}%',
+          style: Theme.of(context)
+              .textTheme
+              .displayLarge
+              ?.copyWith(
+                fontSize: 48,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+
+        const SizedBox(height: 8),
+
+        Text(
+          'remaining',
+          style: Theme.of(context)
+              .textTheme
+              .headlineMedium
+              ?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.normal,
+              ),
+        ),
+
+        if (warningText.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            warningText,
+            style: Theme.of(context)
+                .textTheme
+                .bodyLarge
+                ?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: remainingPercentage <= 5.0
+                      ? const Color(0xFFDC2626)
+                      : const Color(0xFFF59E0B),
+                ),
+          ),
+        ],
+
+        const SizedBox(height: 40),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _currentPageIndex == 0
+                    ? Theme.of(context)
+                        .colorScheme
+                        .primary
+                    : Theme.of(context)
+                        .colorScheme
+                        .outlineVariant,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _currentPageIndex == 1
+                    ? Theme.of(context)
+                        .colorScheme
+                        .primary
+                    : Theme.of(context)
+                        .colorScheme
+                        .outlineVariant,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 40),
-                    // Page indicator: ● ○
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _currentPageIndex == 0
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _currentPageIndex == 1
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            // Page 2: Usage Details
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Usage details',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 32),
-                    // Cylinder size
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Cylinder size',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          selectedCylinderLabel,
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontSize: 24,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 28),
-                    // Estimated runtime
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Estimated runtime',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _formatMinutes(availableMinutes),
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontSize: 24,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 28),
-                    // Daily usage
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Daily usage',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _formatMinutes(dailyUsageMinutes),
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontSize: 24,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 40),
-                    // Edit setup button (secondary action)
-                    SizedBox(
-                      width: double.infinity,
-                      child: TextButton(
-                        onPressed: widget.onEditSetup,
-                        child: const Text('Edit setup'),
-                      ),
-                    ),
-                    const SizedBox(height: 40),
-                    // Page indicator: ○ ●
-                    Center(
-                      child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: _currentPageIndex == 0
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.outlineVariant,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: _currentPageIndex == 1
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.outlineVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+          ),
+                    // Page 2: Usage Details
+Padding(
+  padding: const EdgeInsets.symmetric(
+    horizontal: 24,
+    vertical: 32,
+  ),
+  child: SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Usage details',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+
+        const SizedBox(height: 32),
+
+        // Cylinder size
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Cylinder size',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              selectedCylinderLabel,
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineMedium
+                  ?.copyWith(
+                    fontSize: 24,
+                  ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 28),
+
+        // Estimated runtime
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Estimated runtime',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _formatMinutes(availableMinutes),
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineMedium
+                  ?.copyWith(
+                    fontSize: 24,
+                  ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 28),
+
+        // Daily usage
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Daily usage',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _formatMinutes(dailyUsageMinutes),
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineMedium
+                  ?.copyWith(
+                    fontSize: 24,
+                  ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 40),
+
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: widget.onEditSetup,
+            child: const Text('Edit setup'),
+          ),
+        ),
+
+        const SizedBox(height: 40),
+
+        // Page indicator: ○ ●
+        Center(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _currentPageIndex == 0
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outlineVariant,
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _currentPageIndex == 1
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  ),
+),
           ],
         ),
       ),
     );
   }
 }
-
