@@ -122,181 +122,373 @@ class _LpgCylinderPainter extends CustomPainter {
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final width = size.width;
-    final height = size.height;
+void paint(Canvas canvas, Size size) {
+  final width = size.width;
+  final height = size.height;
+  final centerX = width / 2;
 
-    // Cylinder dimensions
-    final handleWidth = width * 0.6;
-    final handleHeight = height * 0.12;
-    final handleTopRadius = width * 0.08;
+  final percentage = fillPercentage.clamp(0.0, 100.0).toDouble();
 
-    final shoulderTopWidth = width * 0.5;
-    final shoulderBottomWidth = width * 0.75;
-    final shoulderHeight = height * 0.15;
+  const navy = Color(0xFF0B2347);
+  const softGrey = Color(0xFFF4F5F7);
 
-    final bodyHeight = height * 0.55;
-    final bodyRadius = width * 0.375;
+  final navyPaint = Paint()
+    ..color = navy
+    ..style = PaintingStyle.fill
+    ..isAntiAlias = true;
 
-    final baseHeight = height * 0.12;
-    final baseRadius = width * 0.38;
+  final cavityPaint = Paint()
+    ..color = softGrey
+    ..style = PaintingStyle.fill
+    ..isAntiAlias = true;
 
-    // Stroke and fill paints
-    final strokePaint = Paint()
-      ..color = const Color(0xFF3D485E)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+  final liquidPaint = Paint()
+    ..color = fillColor
+    ..style = PaintingStyle.fill
+    ..isAntiAlias = true;
 
-    final fillPaint = Paint()
-      ..color = fillColor
-      ..style = PaintingStyle.fill;
+  final detailStroke = Paint()
+    ..color = navy
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = (width * 0.025).clamp(2.0, 4.0).toDouble()
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..isAntiAlias = true;
 
-    final emptyPaint = Paint()
-      ..color = const Color(0xFFF4F5F7)
-      ..style = PaintingStyle.fill;
+  // ------------------------------------------------------------
+  // BASE / FOOT RING
+  // Broad base associated with a standard 9 kg LPG cylinder.
+  // ------------------------------------------------------------
 
-    // Starting positions
-    double currentY = 0;
+  final basePath = Path()
+    ..moveTo(width * 0.20, height * 0.83)
+    ..lineTo(width * 0.80, height * 0.83)
+    ..quadraticBezierTo(
+      width * 0.84,
+      height * 0.90,
+      width * 0.79,
+      height * 0.97,
+    )
+    ..quadraticBezierTo(
+      centerX,
+      height * 0.995,
+      width * 0.21,
+      height * 0.97,
+    )
+    ..quadraticBezierTo(
+      width * 0.16,
+      height * 0.90,
+      width * 0.20,
+      height * 0.83,
+    )
+    ..close();
 
-    // 1. Handle/Collar (at top)
-    final handlePath = Path();
-    handlePath.moveTo((width - handleWidth) / 2, currentY);
-    handlePath.quadraticBezierTo(
-      (width - handleWidth) / 2 - handleTopRadius,
-      currentY + handleHeight / 2,
-      (width - handleWidth) / 2,
-      currentY + handleHeight,
+  canvas.drawPath(basePath, navyPaint);
+
+  final baseOpening = RRect.fromRectAndRadius(
+    Rect.fromLTRB(
+      width * 0.28,
+      height * 0.895,
+      width * 0.72,
+      height * 0.95,
+    ),
+    Radius.circular(width * 0.035),
+  );
+
+  canvas.drawRRect(baseOpening, cavityPaint);
+
+  // ------------------------------------------------------------
+  // OUTER CYLINDER BODY
+  // Wide body, broad shoulders and rounded lower corners.
+  // ------------------------------------------------------------
+
+  final outerBodyPath = Path()
+    ..moveTo(
+      width * 0.34,
+      height * 0.27,
+    )
+
+    // Left shoulder
+    ..cubicTo(
+      width * 0.20,
+      height * 0.28,
+      width * 0.10,
+      height * 0.35,
+      width * 0.10,
+      height * 0.43,
+    )
+
+    // Left wall
+    ..lineTo(
+      width * 0.10,
+      height * 0.71,
+    )
+
+    // Rounded lower-left body
+    ..cubicTo(
+      width * 0.10,
+      height * 0.81,
+      width * 0.18,
+      height * 0.86,
+      width * 0.29,
+      height * 0.87,
+    )
+
+    // Bottom body
+    ..lineTo(
+      width * 0.71,
+      height * 0.87,
+    )
+
+    // Rounded lower-right body
+    ..cubicTo(
+      width * 0.82,
+      height * 0.86,
+      width * 0.90,
+      height * 0.81,
+      width * 0.90,
+      height * 0.71,
+    )
+
+    // Right wall
+    ..lineTo(
+      width * 0.90,
+      height * 0.43,
+    )
+
+    // Right shoulder
+    ..cubicTo(
+      width * 0.90,
+      height * 0.35,
+      width * 0.80,
+      height * 0.28,
+      width * 0.66,
+      height * 0.27,
+    )
+
+    // Neck
+    ..lineTo(
+      width * 0.34,
+      height * 0.27,
+    )
+    ..close();
+
+  canvas.drawPath(outerBodyPath, navyPaint);
+
+  // ------------------------------------------------------------
+  // INNER LPG CHAMBER
+  // Mirrors the outer body so the fill follows the cylinder shape.
+  // ------------------------------------------------------------
+
+  final chamberPath = Path()
+    ..moveTo(
+      width * 0.39,
+      height * 0.315,
+    )
+
+    // Inner left shoulder
+    ..cubicTo(
+      width * 0.27,
+      height * 0.32,
+      width * 0.16,
+      height * 0.38,
+      width * 0.16,
+      height * 0.45,
+    )
+
+    // Inner left wall
+    ..lineTo(
+      width * 0.16,
+      height * 0.70,
+    )
+
+    // Inner lower-left curve
+    ..cubicTo(
+      width * 0.16,
+      height * 0.78,
+      width * 0.23,
+      height * 0.81,
+      width * 0.32,
+      height * 0.815,
+    )
+
+    // Inner bottom
+    ..lineTo(
+      width * 0.68,
+      height * 0.815,
+    )
+
+    // Inner lower-right curve
+    ..cubicTo(
+      width * 0.77,
+      height * 0.81,
+      width * 0.84,
+      height * 0.78,
+      width * 0.84,
+      height * 0.70,
+    )
+
+    // Inner right wall
+    ..lineTo(
+      width * 0.84,
+      height * 0.45,
+    )
+
+    // Inner right shoulder
+    ..cubicTo(
+      width * 0.84,
+      height * 0.38,
+      width * 0.73,
+      height * 0.32,
+      width * 0.61,
+      height * 0.315,
+    )
+
+    ..close();
+
+  canvas.drawPath(chamberPath, cavityPaint);
+
+  // ------------------------------------------------------------
+  // LPG LEVEL
+  // Bottom-to-top percentage fill, clipped to the chamber.
+  // ------------------------------------------------------------
+
+  if (percentage > 0) {
+    const chamberTopFraction = 0.315;
+    const chamberBottomFraction = 0.815;
+
+    final chamberTop = height * chamberTopFraction;
+    final chamberBottom = height * chamberBottomFraction;
+    final chamberHeight = chamberBottom - chamberTop;
+
+    final liquidHeight =
+        chamberHeight * (percentage / 100.0);
+
+    final liquidTop =
+        chamberBottom - liquidHeight;
+
+    canvas.save();
+
+    canvas.clipPath(chamberPath);
+
+    canvas.drawRect(
+      Rect.fromLTRB(
+        0,
+        liquidTop,
+        width,
+        chamberBottom,
+      ),
+      liquidPaint,
     );
-    handlePath.lineTo((width + handleWidth) / 2, currentY + handleHeight);
-    handlePath.quadraticBezierTo(
-      (width + handleWidth) / 2 + handleTopRadius,
-      currentY + handleHeight / 2,
-      (width + handleWidth) / 2,
-      currentY,
-    );
-    handlePath.close();
-    
-    canvas.drawPath(handlePath, emptyPaint);
-    canvas.drawPath(handlePath, strokePaint);
 
-    currentY += handleHeight;
-
-    // 2. Shoulder/Neck (tapered from narrow to wider)
-    final shoulderStartX = (width - shoulderTopWidth) / 2;
-    final shoulderStartXRight = (width + shoulderTopWidth) / 2;
-    final shoulderEndX = (width - shoulderBottomWidth) / 2;
-    final shoulderEndXRight = (width + shoulderBottomWidth) / 2;
-
-    final shoulderPath = Path();
-    shoulderPath.moveTo(shoulderStartX, currentY);
-    shoulderPath.lineTo(shoulderEndX, currentY + shoulderHeight);
-    shoulderPath.lineTo(shoulderEndXRight, currentY + shoulderHeight);
-    shoulderPath.lineTo(shoulderStartXRight, currentY);
-    shoulderPath.close();
-
-    canvas.drawPath(shoulderPath, emptyPaint);
-    canvas.drawPath(shoulderPath, strokePaint);
-
-    currentY += shoulderHeight;
-
-    // 3. Main Body (rounded cylinder)
-    final bodyCenterX = width / 2;
-    final bodyTopY = currentY;
-    final bodyBottomY = currentY + bodyHeight;
-    final bodyLeftX = bodyCenterX - bodyRadius;
-    final bodyRightX = bodyCenterX + bodyRadius;
-
-    // Calculate fill height based on percentage (bottom-to-top)
-    final fillHeight = (bodyHeight * fillPercentage) / 100;
-    final fillTopY = bodyBottomY - fillHeight;
-
-    // Draw body outline
-    final bodyPath = Path();
-    // Top of body (flat)
-    bodyPath.lineTo(bodyCenterX - bodyRadius * 0.9, bodyTopY);
-    // Left side (curve)
-    bodyPath.quadraticBezierTo(
-      bodyLeftX,
-      bodyTopY + bodyHeight * 0.25,
-      bodyLeftX,
-      bodyTopY + bodyHeight * 0.5,
-    );
-    // Left side (bottom part)
-    bodyPath.quadraticBezierTo(
-      bodyLeftX,
-      bodyBottomY - bodyHeight * 0.25,
-      bodyCenterX - bodyRadius * 0.95,
-      bodyBottomY,
-    );
-    // Right side (bottom to top)
-    bodyPath.quadraticBezierTo(
-      bodyRightX,
-      bodyBottomY - bodyHeight * 0.25,
-      bodyRightX,
-      bodyTopY + bodyHeight * 0.5,
-    );
-    // Right side (top part)
-    bodyPath.quadraticBezierTo(
-      bodyRightX,
-      bodyTopY + bodyHeight * 0.25,
-      bodyCenterX + bodyRadius * 0.9,
-      bodyTopY,
-    );
-    bodyPath.close();
-
-    // Draw empty body first
-    canvas.drawPath(bodyPath, emptyPaint);
-
-    // Draw fill (clipped to body)
-    if (fillPercentage > 0) {
-      final fillPath = Path();
-      fillPath.addRect(Rect.fromLTRB(
-        bodyLeftX * 0.95,
-        fillTopY,
-        bodyRightX * 0.95,
-        bodyBottomY,
-      ));
-
-      // Clip fill to body shape
-      final fillWithBody = Path.combine(
-        PathOperation.intersect,
-        bodyPath,
-        fillPath,
-      );
-      canvas.drawPath(fillWithBody, fillPaint);
-    }
-
-    // Draw body outline
-    canvas.drawPath(bodyPath, strokePaint);
-
-    currentY = bodyBottomY;
-
-    // 4. Base
-    const baseBottomRadius = 0.35;
-    
-    final basePath = Path();
-    basePath.moveTo(bodyCenterX - baseRadius, currentY);
-    basePath.quadraticBezierTo(
-      bodyCenterX - baseRadius * 1.1,
-      currentY + baseHeight * 0.5,
-      bodyCenterX - baseRadius * baseBottomRadius,
-      currentY + baseHeight,
-    );
-    basePath.lineTo(
-      bodyCenterX + baseRadius * baseBottomRadius,
-      currentY + baseHeight,
-    );
-    basePath.quadraticBezierTo(
-      bodyCenterX + baseRadius * 1.1,
-      currentY + baseHeight * 0.5,
-      bodyCenterX + baseRadius,
-      currentY,
-    );
-    basePath.close();
-
-    canvas.drawPath(basePath, emptyPaint);
-    canvas.drawPath(basePath, strokePaint);
+    canvas.restore();
   }
+
+  // ------------------------------------------------------------
+  // CYLINDER NECK
+  // Short neck between body and protective collar.
+  // ------------------------------------------------------------
+
+  final neckRect = RRect.fromRectAndRadius(
+    Rect.fromLTRB(
+      width * 0.39,
+      height * 0.225,
+      width * 0.61,
+      height * 0.30,
+    ),
+    Radius.circular(width * 0.025),
+  );
+
+  canvas.drawRRect(neckRect, navyPaint);
+
+  // ------------------------------------------------------------
+  // PROTECTIVE COLLAR / GUARDS
+  // Two broad side guards surrounding the central valve.
+  // ------------------------------------------------------------
+
+  final leftGuard = Path()
+    ..moveTo(width * 0.27, height * 0.265)
+    ..lineTo(width * 0.27, height * 0.075)
+    ..quadraticBezierTo(
+      width * 0.27,
+      height * 0.025,
+      width * 0.34,
+      height * 0.025,
+    )
+    ..lineTo(width * 0.42, height * 0.035)
+    ..lineTo(width * 0.40, height * 0.105)
+    ..lineTo(width * 0.40, height * 0.255)
+    ..close();
+
+  final rightGuard = Path()
+    ..moveTo(width * 0.73, height * 0.265)
+    ..lineTo(width * 0.73, height * 0.075)
+    ..quadraticBezierTo(
+      width * 0.73,
+      height * 0.025,
+      width * 0.66,
+      height * 0.025,
+    )
+    ..lineTo(width * 0.58, height * 0.035)
+    ..lineTo(width * 0.60, height * 0.105)
+    ..lineTo(width * 0.60, height * 0.255)
+    ..close();
+
+  canvas.drawPath(leftGuard, navyPaint);
+  canvas.drawPath(rightGuard, navyPaint);
+
+  // ------------------------------------------------------------
+  // VALVE ASSEMBLY
+  // Central valve visible between the protective guards.
+  // ------------------------------------------------------------
+
+  final valveStem = RRect.fromRectAndRadius(
+    Rect.fromLTRB(
+      width * 0.475,
+      height * 0.14,
+      width * 0.525,
+      height * 0.235,
+    ),
+    Radius.circular(width * 0.015),
+  );
+
+  canvas.drawRRect(valveStem, navyPaint);
+
+  final valveBody = RRect.fromRectAndRadius(
+    Rect.fromLTRB(
+      width * 0.445,
+      height * 0.155,
+      width * 0.555,
+      height * 0.205,
+    ),
+    Radius.circular(width * 0.025),
+  );
+
+  canvas.drawRRect(valveBody, navyPaint);
+
+  // Valve wheel
+  canvas.drawOval(
+    Rect.fromLTRB(
+      width * 0.40,
+      height * 0.095,
+      width * 0.60,
+      height * 0.145,
+    ),
+    detailStroke,
+  );
+
+  canvas.drawLine(
+    Offset(width * 0.43, height * 0.12),
+    Offset(width * 0.57, height * 0.12),
+    detailStroke,
+  );
+
+  canvas.drawLine(
+    Offset(centerX, height * 0.10),
+    Offset(centerX, height * 0.145),
+    detailStroke,
+  );
+}
 
   @override
   bool shouldRepaint(_LpgCylinderPainter oldDelegate) {
