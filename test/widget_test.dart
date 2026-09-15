@@ -216,10 +216,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('100%'), findsOneWidget);
     expect(find.text('9 kg'), findsOneWidget);
-    expect(find.text('1687.5 minutes'), findsOneWidget);
-    expect(find.text('60 minutes'), findsOneWidget);
-  });
+    expect(find.text('Approximately 28 days left'), findsOneWidget);
+    expect(find.text('60 minutes/day'), findsOneWidget);
+  } );
 
   testWidgets(
   'App opens Setup when no active cylinder is configured',

@@ -95,8 +95,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('100%'), findsOneWidget);
     expect(find.text('9 kg'), findsOneWidget);
-    expect(find.text('1687.5 minutes'), findsOneWidget);
-    expect(find.text('10 minutes'), findsOneWidget);
+    expect(find.text('Approximately 169 days left'), findsOneWidget);
+    expect(find.text('10 minutes/day'), findsOneWidget);
   });
 }
