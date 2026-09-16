@@ -16,7 +16,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
 
-    expect(find.text('Select your cylinder size'), findsOneWidget);
+    expect(find.text('What size is your gas cylinder?'), findsOneWidget);
     expect(find.text('2 kg'), findsOneWidget);
     expect(find.text('3 kg'), findsOneWidget);
     expect(find.text('5 kg'), findsOneWidget);
@@ -52,7 +52,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Select activities for each cooking period'), findsOneWidget);
+    expect(find.text('What do you normally cook or heat?'), findsOneWidget);
     expect(find.text('Tea/Coffee'), findsOneWidget);
     expect(find.text('Meal'), findsOneWidget);
     expect(find.text('Water'), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Enter usage for each selected activity'), findsOneWidget);
+    expect(find.text('How long does each activity normally take?'), findsOneWidget);
 
     // Button is now enabled when structure is valid (activities selected),
     // regardless of field values. Errors are shown when Continue is clicked.
@@ -234,8 +234,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Setup'), findsOneWidget);
-    expect(find.text('Select your cylinder size'), findsOneWidget);
-    expect(find.text('1 of 4'), findsOneWidget);
+    expect(find.text('What size is your gas cylinder?'), findsOneWidget);
+    expect(find.text('Step 1 of 4'), findsOneWidget);
     },
   );
 

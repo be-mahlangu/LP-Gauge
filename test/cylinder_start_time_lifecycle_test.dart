@@ -119,8 +119,8 @@ void main() {
     );
 
     expect(find.text('Setup'), findsOneWidget);
-    expect(find.text('Select your cylinder size'), findsOneWidget);
-    expect(find.text('1 of 4'), findsOneWidget);
+    expect(find.text('What size is your gas cylinder?'), findsOneWidget);
+    expect(find.text('Step 1 of 4'), findsOneWidget);
     expect(storage.restore(), fixedRestoredTimestamp.toUtc());
   });
 }

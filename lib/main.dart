@@ -333,21 +333,21 @@ class _SetupScreenState extends State<SetupScreen> {
           children: [
             // Progress indicator
             Text(
-              '1 of 4',
+              'Step 1 of 4',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
+                color: const Color(0xFF7B8493),
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              'Select your cylinder size',
+              'What size is your gas cylinder?',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 24),
             Expanded(
               child: GridView.count(
                 crossAxisCount: 2,
-                childAspectRatio: 1.1,
+                childAspectRatio: 1.5,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 children: cylinderSizes.map((size) {
@@ -446,14 +446,14 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
           children: [
             // Progress indicator
             Text(
-              '2 of 4',
+              'Step 2 of 4',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
+                color: const Color(0xFF7B8493),
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              'When do you normally use your gas stove?',
+              'When do you normally use your stove?',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 24),
@@ -563,14 +563,14 @@ class _CookingActivitySelectionScreenState extends State<CookingActivitySelectio
           children: [
             // Progress indicator
             Text(
-              '3 of 4',
+              'Step 3 of 4',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
+                color: const Color(0xFF7B8493),
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              'Select activities for each cooking period',
+              'What do you normally cook or heat?',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 24),
@@ -932,16 +932,16 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
           children: [
             // Progress indicator
             Text(
-              '4 of 4',
+              'Step 4 of 4',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
+                color: const Color(0xFF7B8493),
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              'Enter usage for each selected activity',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
+              Text(
+                'How long does each activity normally take?',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
             const SizedBox(height: 24),
             Expanded(
               child: ListView.separated(
@@ -978,32 +978,21 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              Text(
-                                'How many?',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Theme.of(context).colorScheme.outline,
+                                _buildTextField(
+                                  keyName: '${period}_Tea/Coffee_quantity',
+                                  labelText: 'Quantity',
+                                  controller: quantityController,
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              _buildTextField(
-                                keyName: '${period}_Tea/Coffee_quantity',
-                                labelText: 'Quantity',
-                                controller: quantityController,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Minutes each',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Theme.of(context).colorScheme.outline,
+
+                                const SizedBox(height: 16),
+
+                                _buildTextField(
+                                  keyName: '${period}_Tea/Coffee_minutes',
+                                  labelText: 'Minutes each',
+                                  controller: minutesController,
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              _buildTextField(
-                                keyName: '${period}_Tea/Coffee_minutes',
-                                labelText: 'Minutes',
-                                controller: minutesController,
-                              ),
-                              const SizedBox(height: 16),
+
+                                const SizedBox(height: 16),
                             ],
                           );
                         }
@@ -1020,16 +1009,9 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Text(
-                              'Duration (minutes)',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.outline,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
                             _buildTextField(
                               keyName: '${period}_${activity}_duration',
-                              labelText: 'Duration',
+                              labelText: 'Duration (minutes)',
                               controller: durationController,
                             ),
                             const SizedBox(height: 16),
@@ -1094,7 +1076,6 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late PageController _pageController;
-  int _currentPageIndex = 0;
 
   @override
   void initState() {
@@ -1123,10 +1104,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   String _getWarningText(double percentage) {
-    if (percentage <= 5.0) return 'Critical';
-    if (percentage <= 15.0) return 'Low';
-    return '';
-  }
+  if (percentage <= 5.0) return 'Critical';
+  if (percentage <= 15.0) return 'Low';
+  return '';
+}
 
   @override
   Widget build(BuildContext context) {
@@ -1192,13 +1173,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: SafeArea(
         child: PageView(
-          controller: _pageController,
-          onPageChanged: (index) {
-            setState(() {
-              _currentPageIndex = index;
-            });
-          },
-          children: [
+        controller: _pageController,
+        children: [
             // Page 1: Gas Level Display
 Center(
   child: Padding(
@@ -1291,34 +1267,55 @@ Text(
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _currentPageIndex == 0
-                    ? Theme.of(context)
-                        .colorScheme
-                        .primary
-                    : Theme.of(context)
-                        .colorScheme
-                        .outlineVariant,
+            const SizedBox(width: 48),
+
+          // Page 1 — active
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Theme.of(context).colorScheme.primary,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.primary,
+                width: 1.5,
               ),
             ),
-            const SizedBox(width: 8),
+          ),
+
+          const SizedBox(width: 8),
+
+            // Page 2 — inactive
             Container(
               width: 8,
               height: 8,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: _currentPageIndex == 1
-                    ? Theme.of(context)
-                        .colorScheme
-                        .primary
-                    : Theme.of(context)
-                        .colorScheme
-                        .outlineVariant,
-                        ),
+                color: Colors.transparent,
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 1.5,
+                ),
+              ),
+            ),
+
+          const SizedBox(width: 8),
+
+          // Navigate to Page 2
+          IconButton(
+            key: const ValueKey('dashboard-next-page'),
+            onPressed: () {
+              _pageController.animateToPage(
+              1,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOut,
+            );
+          },
+          icon: Icon(
+            Icons.chevron_right,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          tooltip: 'Usage details',
                       ),
                     ],
                   ),
@@ -1510,29 +1507,58 @@ Padding(
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _currentPageIndex == 0
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.outlineVariant,
-              ),
+            // Navigate to Page 1
+            IconButton(
+              key: const ValueKey('dashboard-previous-page'),
+              onPressed: () {
+                _pageController.animateToPage(
+                0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+              );
+            },
+            icon: Icon(
+              Icons.chevron_left,
+              color: Theme.of(context).colorScheme.primary,
             ),
-            const SizedBox(width: 8),
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _currentPageIndex == 1
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.outlineVariant,
-              ),
+            tooltip: 'Gas status',
+          ),
+
+          const SizedBox(width: 8),
+
+          // Page 1 — inactive
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.transparent,
+            border: Border.all(
+              color: Theme.of(context).colorScheme.primary,
+              width: 1.5,
             ),
-          ],
+          ),
         ),
+
+        const SizedBox(width: 8),
+
+        // Page 2 — active
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Theme.of(context).colorScheme.primary,
+            border: Border.all(
+              color: Theme.of(context).colorScheme.primary,
+              width: 1.5,
+            ),
+          ),
+        ),
+
+        const SizedBox(width: 48),
+      ],
+    ),
       ],
     ),
   ),
