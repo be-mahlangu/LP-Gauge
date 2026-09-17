@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 import 'package:lpg_cylinder_estimator/main.dart';
@@ -44,8 +44,26 @@ void main() {
     expect(find.text('19 kg'), findsOneWidget);
   },
 );
+  
   testWidgets('Cooking activity selection requires one activity per selected period', (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    SharedPreferences.setMockInitialValues({
+      'accepted_terms_version': '1.0',
+    });
+
+    final preferences = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      MyApp(
+        preferences: preferences,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('welcome-setup-button')),
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('2 kg'));
     await tester.pumpAndSettle();
