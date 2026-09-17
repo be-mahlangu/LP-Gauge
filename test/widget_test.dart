@@ -219,6 +219,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('9 kg'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('dashboard-tips-button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tips'), findsOneWidget);
+    expect(find.text('Improve your estimate'), findsOneWidget);
+    expect(
+      find.text('Choose the correct cylinder size'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Dashboard renders the 9kg reference summary from the existing calculation result', (WidgetTester tester) async {
@@ -292,6 +303,49 @@ void main() {
     expect(find.text('Setup'), findsOneWidget);
     expect(find.text('What size is your gas cylinder?'), findsOneWidget);
     expect(find.text('Step 1 of 4'), findsOneWidget);
+    },
+  );
+
+    testWidgets(
+      'Welcome Tips button opens the Tips screen',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 900);
+        tester.view.devicePixelRatio = 1.0;
+
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: const WelcomeScreen(),
+            routes: {
+              '/tips': (context) => const TipsScreen(),
+            },
+          ),
+        );
+
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('welcome-tips-button')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('welcome-tips-button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tips'), findsOneWidget);
+      expect(find.text('Improve your estimate'), findsOneWidget);
+      expect(
+        find.text('Choose the correct cylinder size'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Update your setup when habits change'),
+        findsOneWidget,
+      );
     },
   );
 

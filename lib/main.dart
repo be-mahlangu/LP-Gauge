@@ -332,6 +332,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           onAccept: () => _acceptTerms(context),
         ),
         '/welcome': (context) => const WelcomeScreen(),
+        '/tips': (context) => const TipsScreen(),
         '/setup': (context) => const SetupScreen(),
         '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
         '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
@@ -477,6 +478,141 @@ class _TermsScreenState extends State<TermsScreen> {
   }
 }
 
+class TipsScreen extends StatelessWidget {
+  const TipsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const tips = [
+      (
+        Icons.propane_tank_outlined,
+        'Choose the correct cylinder size',
+        'Select the cylinder size that matches the cylinder you are actually using.',
+      ),
+      (
+        Icons.schedule_outlined,
+        'Use your normal cooking routine',
+        'Base your setup on a typical day rather than an unusually busy or quiet day.',
+      ),
+      (
+        Icons.timer_outlined,
+        'Use realistic cooking times',
+        'Enter average times that closely reflect how long you normally cook or heat each item.',
+      ),
+      (
+        Icons.local_cafe_outlined,
+        'Count Tea / Coffee accurately',
+        'If Tea / Coffee happens several times during a cooking period, enter a realistic quantity and average minutes for each occurrence.',
+      ),
+      (
+        Icons.groups_outlined,
+        'Remember shared household use',
+        'If other people use the same cylinder, include their usual cooking habits when setting up LP Gauge.',
+      ),
+      (
+        Icons.edit_calendar_outlined,
+        'Update your setup when habits change',
+        'Edit your setup if your cooking routine, household usage or cylinder size changes significantly.',
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Tips'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          children: [
+            Text(
+              'Improve your estimate',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              'A more realistic setup helps LP Gauge produce a more useful estimate.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+
+            const SizedBox(height: 24),
+
+            ...tips.map(
+              (tip) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F5F7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        tip.$1,
+                        color: const Color(0xFF0B2347),
+                      ),
+
+                      const SizedBox(width: 16),
+
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tip.$2,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF0B2347),
+                                  ),
+                            ),
+
+                            const SizedBox(height: 6),
+
+                            Text(
+                              tip.$3,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: const Color(0xFFD9DDE3),
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Remember: LP Gauge estimates LPG usage from your setup information. It does not physically measure the gas inside your cylinder.',
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -547,7 +683,12 @@ class WelcomeScreen extends StatelessWidget {
 
               TextButton.icon(
                 key: const ValueKey('welcome-tips-button'),
-                onPressed: null,
+                onPressed: () {
+                  Navigator.pushNamed(
+                    context,
+                    '/tips',
+                  );
+                },
                 icon: const Icon(Icons.lightbulb_outline),
                 label: const Text('Tips'),
               ),
@@ -1752,6 +1893,20 @@ Padding(
         TextButton(
           onPressed: widget.onEditSetup,
           child: const Text('Edit setup'),
+        ),
+
+        const SizedBox(height: 8),
+
+        TextButton.icon(
+          key: const ValueKey('dashboard-tips-button'),
+          onPressed: () {
+            Navigator.pushNamed(
+              context,
+              '/tips',
+            );
+          },
+          icon: const Icon(Icons.lightbulb_outline),
+          label: const Text('Tips'),
         ),
 
         const SizedBox(height: 28),
