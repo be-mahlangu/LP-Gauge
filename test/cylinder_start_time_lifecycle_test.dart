@@ -138,22 +138,33 @@ void main() {
     expect(storage.restore(), fixedNewTimestamp.toUtc());
   });
 
-  testWidgets('restored timestamp alone stays in onboarding and does not calculate', (tester) async {
-    final preferences = await SharedPreferences.getInstance();
-    final storage = CylinderStartTimeStorage(preferences);
-    await storage.save(fixedRestoredTimestamp);
+    testWidgets(
+      'restored timestamp alone stays in onboarding and does not calculate',
+      (tester) async {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString('accepted_terms_version', '1.0');
 
-    await tester.pumpWidget(
-      MyApp(
-        startTimeStorage: storage,
-        initialCylinderStartedAt: storage.restore(),
-        now: () => fixedNewTimestamp,
-      ),
+        final storage = CylinderStartTimeStorage(preferences);
+        await storage.save(fixedRestoredTimestamp);
+
+        await tester.pumpWidget(
+          MyApp(
+            preferences: preferences,
+            startTimeStorage: storage,
+            initialCylinderStartedAt: storage.restore(),
+            now: () => fixedNewTimestamp,
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Welcome to LP Gauge'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('welcome-setup-button')),
+          findsOneWidget,
+        );
+        expect(find.byType(DashboardScreen), findsNothing);
+        expect(storage.restore(), fixedRestoredTimestamp.toUtc());
+      },
     );
-
-    expect(find.text('Setup'), findsOneWidget);
-    expect(find.text('What size is your gas cylinder?'), findsOneWidget);
-    expect(find.text('Step 1 of 4'), findsOneWidget);
-    expect(storage.restore(), fixedRestoredTimestamp.toUtc());
-  });
 }
