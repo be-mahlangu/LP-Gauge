@@ -71,16 +71,27 @@ void main() {
 
   testWidgets('legacy timestamp-only onboarding reuses the stored timestamp', (tester) async {
     final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('accepted_terms_version', '1.0');
+
     final storage = CylinderStartTimeStorage(preferences);
     await storage.save(fixedRestoredTimestamp);
 
     await tester.pumpWidget(
       MyApp(
+        preferences: preferences,
         startTimeStorage: storage,
         initialCylinderStartedAt: storage.restore(),
         now: () => fixedNewTimestamp,
       ),
     );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('welcome-setup-button')),
+    );
+    await tester.pumpAndSettle();
+
     await openDurationInputs(tester);
 
     await tester.enterText(find.byKey(const ValueKey('Breakfast_Tea/Coffee_quantity')), '2');
