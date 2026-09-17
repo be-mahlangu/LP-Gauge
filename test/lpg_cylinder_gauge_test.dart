@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lpg_cylinder_estimator/widgets/lpg_custom_cylinder.dart';
 import 'package:lpg_cylinder_estimator/main.dart';
 import 'package:lpg_cylinder_estimator/widgets/lpg_cylinder_gauge.dart';
@@ -58,7 +59,24 @@ void main() {
 
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MyApp());
+    SharedPreferences.setMockInitialValues({
+      'accepted_terms_version': '1.0',
+    });
+
+    final preferences = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      MyApp(
+        preferences: preferences,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('welcome-setup-button')),
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('9 kg'));
     await tester.pumpAndSettle();
