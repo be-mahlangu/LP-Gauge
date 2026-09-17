@@ -32,17 +32,28 @@ void main() {
 
   testWidgets('startup restores the existing timestamp and rebuild preserves it', (tester) async {
     final preferences = await SharedPreferences.getInstance();
-    final storage = CylinderStartTimeStorage(preferences);
-    await storage.save(fixedRestoredTimestamp);
+      await preferences.setString('accepted_terms_version', '1.0');
 
-    await tester.pumpWidget(
-      MyApp(
-        startTimeStorage: storage,
-        initialCylinderStartedAt: storage.restore(),
-        now: () => fixedNewTimestamp,
-      ),
-    );
-    await openDurationInputs(tester);
+    final storage = CylinderStartTimeStorage(preferences);
+      await storage.save(fixedRestoredTimestamp);
+
+      await tester.pumpWidget(
+        MyApp(
+          preferences: preferences,
+          startTimeStorage: storage,
+          initialCylinderStartedAt: storage.restore(),
+          now: () => fixedNewTimestamp,
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('welcome-setup-button')),
+      );
+      await tester.pumpAndSettle();
+
+      await openDurationInputs(tester);
 
     final durationScreen = tester.widget<DurationAndQuantityInputScreen>(
       find.byType(DurationAndQuantityInputScreen),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:lpg_cylinder_estimator/active_cylinder_configuration.dart';
 import 'package:lpg_cylinder_estimator/active_cylinder_configuration_storage.dart';
 import 'package:lpg_cylinder_estimator/cylinder_start_time_storage.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
 
   runApp(
     MyApp(
+      preferences: preferences,
       startTimeStorage: startTimeStorage,
       configurationStorage: configurationStorage,
       notificationCoordinator: LpgNotificationCoordinator(
@@ -83,6 +85,7 @@ double _parseCylinderSizeKg(String value) {
 class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
+    this.preferences,
     this.startTimeStorage,
     this.configurationStorage,
     this.notificationCoordinator,
@@ -92,6 +95,7 @@ class MyApp extends StatefulWidget {
     this.now = DateTime.now,
   });
 
+  final SharedPreferences? preferences;
   final CylinderStartTimeStorage? startTimeStorage;
   final ActiveCylinderConfigurationStorage? configurationStorage;
   final LpgNotificationCoordinator? notificationCoordinator;
@@ -128,6 +132,41 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late DateTime? _cylinderStartedAt = widget.initialCylinderStartedAt;
   late ActiveCylinderConfiguration? _configuration = widget.initialConfiguration;
   late LpgCalculationResult? _calculationResult = widget.initialCalculation;
+
+  static const String _termsAcceptedVersionKey = 'accepted_terms_version';
+  static const String _currentTermsVersion = '1.0';
+
+    bool get _hasAcceptedCurrentTerms {
+      return widget.preferences?.getString(_termsAcceptedVersionKey) ==
+      _currentTermsVersion;
+      }
+
+    String get _startupRoute {
+      if (!_hasAcceptedCurrentTerms) {
+        return '/terms';
+      }
+
+      if (_calculationResult == null) {
+        return '/welcome';
+      }
+
+      return '/dashboard';
+    }
+  Future<void> _acceptTerms(BuildContext context) async {
+    await widget.preferences?.setString(
+      _termsAcceptedVersionKey,
+      _currentTermsVersion,
+    );
+
+    if (!context.mounted) {
+      return;
+    }
+
+    Navigator.pushReplacementNamed(
+      context,
+      _calculationResult == null ? '/welcome' : '/dashboard',
+    );
+  }
 
   Future<DateTime> _ensureCylinderStarted() async {
     if (_cylinderStartedAt != null) {
@@ -287,8 +326,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           ),
         ),
       ),
-      initialRoute: _calculationResult == null ? '/setup' : '/dashboard',
+      initialRoute: _startupRoute,
       routes: {
+        '/terms': (context) => TermsScreen(
+          onAccept: () => _acceptTerms(context),
+        ),
+        '/welcome': (context) => const WelcomeScreen(),
         '/setup': (context) => const SetupScreen(),
         '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
         '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
@@ -305,6 +348,215 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               onEditSetup: _handleEditSetup,
             ),
       },
+    );
+  }
+}
+class TermsScreen extends StatefulWidget {
+  const TermsScreen({
+    super.key,
+    required this.onAccept,
+  });
+
+  final Future<void> Function() onAccept;
+
+  @override
+  State<TermsScreen> createState() => _TermsScreenState();
+}
+
+class _TermsScreenState extends State<TermsScreen> {
+  bool _accepted = false;
+  bool _isSaving = false;
+
+  static final Uri _termsUri = Uri.parse(
+    'https://YOUR-TERMS-PAGE-URL-HERE',
+  );
+
+  Future<void> _openTerms() async {
+    await launchUrl(
+      _termsUri,
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
+  Future<void> _continue() async {
+    if (!_accepted || _isSaving) {
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    await widget.onAccept();
+
+    if (mounted) {
+      setState(() {
+        _isSaving = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Terms & Conditions'),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Terms & Conditions',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+
+              const SizedBox(height: 16),
+
+              Text(
+                'LP Gauge provides estimates based on the information you enter and does not physically measure your gas cylinder.',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+
+              const SizedBox(height: 12),
+
+              Text(
+                'Please read the full Terms & Conditions and understand the app’s limitations before continuing.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+
+              const SizedBox(height: 24),
+
+              TextButton.icon(
+                key: const ValueKey('view-terms-button'),
+                onPressed: _openTerms,
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('View full Terms & Conditions'),
+              ),
+
+              const Spacer(),
+
+              CheckboxListTile(
+                key: const ValueKey('accept-terms-checkbox'),
+                value: _accepted,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'I have read and accept the Terms & Conditions.',
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    _accepted = value ?? false;
+                  });
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  key: const ValueKey('accept-terms-button'),
+                  onPressed:
+                      _accepted && !_isSaving ? _continue : null,
+                  child: Text(
+                    _isSaving ? 'Saving...' : 'Accept and continue',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 32,
+          ),
+          child: Column(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/branding/lp_gauge_logo.png',
+                      width: double.infinity,
+                      height: 140,
+                      fit: BoxFit.contain,
+                    ),
+
+                    const SizedBox(height: 40),
+
+                    Text(
+                      'Welcome to LP Gauge',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    Text(
+                      'Estimate how much gas you have left based on your usual cooking routine.',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                      textAlign: TextAlign.center,
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    Text(
+                      'Set up your cylinder and typical usage to get started.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  key: const ValueKey('welcome-setup-button'),
+                  onPressed: () {
+                    Navigator.pushNamed(
+                      context,
+                      '/setup',
+                    );
+                  },
+                  child: const Text('Set up my cylinder'),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              TextButton.icon(
+                key: const ValueKey('welcome-tips-button'),
+                onPressed: null,
+                icon: const Icon(Icons.lightbulb_outline),
+                label: const Text('Tips'),
+              ),
+
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
