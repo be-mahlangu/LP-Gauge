@@ -106,15 +106,26 @@ void main() {
 
   testWidgets('initial setup without a timestamp captures one timestamp', (tester) async {
     final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('accepted_terms_version', '1.0');
+
     final storage = CylinderStartTimeStorage(preferences);
 
     await tester.pumpWidget(
       MyApp(
+        preferences: preferences,
         startTimeStorage: storage,
         configurationStorage: ActiveCylinderConfigurationStorage(preferences),
         now: () => fixedNewTimestamp,
       ),
     );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('welcome-setup-button')),
+    );
+    await tester.pumpAndSettle();
+
     await openDurationInputs(tester);
 
     await tester.enterText(find.byKey(const ValueKey('Breakfast_Tea/Coffee_quantity')), '2');
