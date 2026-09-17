@@ -368,7 +368,7 @@ class _TermsScreenState extends State<TermsScreen> {
   bool _isSaving = false;
 
   static final Uri _termsUri = Uri.parse(
-    'https://YOUR-TERMS-PAGE-URL-HERE',
+  'https://be-mahlangu.github.io/lp-gauge-legal/terms.html',
   );
 
   Future<void> _openTerms() async {
