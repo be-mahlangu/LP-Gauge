@@ -14,7 +14,12 @@ void main() {
 
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(
+      const MaterialApp(
+      home: SetupScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('What size is your gas cylinder?'), findsOneWidget);
     expect(find.text('2 kg'), findsOneWidget);
