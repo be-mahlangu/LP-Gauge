@@ -219,6 +219,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('9 kg'), findsOneWidget);
+
+    expect(
+      find.byKey(const ValueKey('dashboard-feedback-button')),
+      findsOneWidget,
+    );
+
     await tester.tap(
       find.byKey(const ValueKey('dashboard-tips-button')),
     );
@@ -328,6 +334,11 @@ void main() {
 
       expect(
         find.byKey(const ValueKey('welcome-tips-button')),
+        findsOneWidget,
+      );
+
+      expect(
+        find.byKey(const ValueKey('welcome-feedback-button')),
         findsOneWidget,
       );
 

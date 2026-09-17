@@ -613,6 +613,40 @@ class TipsScreen extends StatelessWidget {
   }
 }
 
+            Future<void> _openFeedbackEmail(BuildContext context) async {
+              final feedbackUri = Uri(
+                scheme: 'mailto',
+                path: 'lpgmeter.app@gmail.com',
+                queryParameters: {
+                  'subject': 'LP Gauge Feedback',
+                  'body': '''
+            Hi LP Gauge,
+
+            Feedback type: Bug / Suggestion / General feedback
+
+            Please describe your feedback below:
+
+
+            ''',
+              },
+            );
+
+            final launched = await launchUrl(
+              feedbackUri,
+              mode: LaunchMode.externalApplication,
+            );
+
+            if (!launched && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Could not open your email app. Please email lpgmeter.app@gmail.com directly.',
+                  ),
+                ),
+              );
+            }
+          }
+
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -691,6 +725,17 @@ class WelcomeScreen extends StatelessWidget {
                 },
                 icon: const Icon(Icons.lightbulb_outline),
                 label: const Text('Tips'),
+              ),
+
+              const SizedBox(height: 8),
+              
+              TextButton.icon(
+                key: const ValueKey('welcome-feedback-button'),
+                onPressed: () {
+                  _openFeedbackEmail(context);
+                },
+                icon: const Icon(Icons.feedback_outlined),
+                label: const Text('Send feedback'),
               ),
 
               const SizedBox(height: 8),
@@ -1907,6 +1952,17 @@ Padding(
           },
           icon: const Icon(Icons.lightbulb_outline),
           label: const Text('Tips'),
+        ),
+
+        const SizedBox(height: 8),
+
+        TextButton.icon(
+          key: const ValueKey('dashboard-feedback-button'),
+          onPressed: () {
+            _openFeedbackEmail(context);
+          },
+          icon: const Icon(Icons.feedback_outlined),
+          label: const Text('Send feedback'),
         ),
 
         const SizedBox(height: 28),
