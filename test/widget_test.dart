@@ -90,7 +90,24 @@ void main() {
   });
 
   testWidgets('Duration and quantity inputs require valid values before continuing', (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    SharedPreferences.setMockInitialValues({
+      'accepted_terms_version': '1.0',
+    });
+
+    final preferences = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      MyApp(
+        preferences: preferences,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('welcome-setup-button')),
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('2 kg'));
     await tester.pumpAndSettle();
