@@ -243,24 +243,41 @@ void main() {
 
     await tester.tap(find.text('Edit setup'));
     await tester.pumpAndSettle();
+    
 
     expect(
       find.text('What size is your gas cylinder?'),
       findsOneWidget,
     );
 
-    final editSetupContinue =
-    find.widgetWithText(ElevatedButton, 'Continue');
-
-    expect(editSetupContinue, findsOneWidget);
+    final editSetupStep1Continue =
+      find.widgetWithText(ElevatedButton, 'Continue');
 
     expect(
-      tester.widget<ElevatedButton>(editSetupContinue).onPressed,
+      tester.widget<ElevatedButton>(editSetupStep1Continue).onPressed,
+      isNotNull,
+    );
+
+    await tester.tap(editSetupStep1Continue);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('When do you normally use your stove?'),
+      findsOneWidget,
+    );
+
+    expect(find.text('Breakfast'), findsOneWidget);
+
+    final editSetupStep2Continue =
+      find.widgetWithText(ElevatedButton, 'Continue');
+
+    expect(
+      tester.widget<ElevatedButton>(editSetupStep2Continue).onPressed,
       isNotNull,
     );
 
     expect(tester.takeException(), isNull);
-  });
+    });
 
 testWidgets(
   'Dashboard Page 1 remains usable on a compact screen',
