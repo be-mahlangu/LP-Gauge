@@ -249,6 +249,16 @@ void main() {
       findsOneWidget,
     );
 
+    final editSetupContinue =
+    find.widgetWithText(ElevatedButton, 'Continue');
+
+    expect(editSetupContinue, findsOneWidget);
+
+    expect(
+      tester.widget<ElevatedButton>(editSetupContinue).onPressed,
+      isNotNull,
+    );
+
     expect(tester.takeException(), isNull);
   });
 
