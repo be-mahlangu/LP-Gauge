@@ -347,6 +347,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 Navigator.pushNamed(
                   context,
                   '/setup',
+                  arguments: {
+                    'editingConfiguration': _configuration,
+                  },
                 );
               },
             ),
@@ -759,6 +762,34 @@ class SetupScreen extends StatefulWidget {
 class _SetupScreenState extends State<SetupScreen> {
   final List<String> cylinderSizes = ['2 kg', '3 kg', '5 kg', '9 kg', '14 kg', '19 kg'];
   String? selectedSize;
+  bool _restoredEditingConfiguration = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+      if (_restoredEditingConfiguration) {
+        return;
+      }
+
+      _restoredEditingConfiguration = true;
+
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+
+    final editingConfiguration =
+        arguments?['editingConfiguration'] as ActiveCylinderConfiguration?;
+
+    if (editingConfiguration == null) {
+      return;
+    }
+
+    final cylinderSizeKg = editingConfiguration.cylinderSizeKg;
+
+    selectedSize = cylinderSizeKg % 1 == 0
+        ? '${cylinderSizeKg.toInt()} kg'
+        : '$cylinderSizeKg kg';
+  }
 
   @override
   Widget build(BuildContext context) {
