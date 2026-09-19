@@ -319,12 +319,24 @@ void main() {
         '5',
     );
 
-    expect(tester.takeException(), isNull);
+    await tester.enterText(restoredInputFields.at(0), '3');
+    await tester.pumpAndSettle();
+
+    final editSetupStep4Continue =
+      find.widgetWithText(ElevatedButton, 'Continue');
+
+    expect(
+      tester.widget<ElevatedButton>(editSetupStep4Continue).onPressed,
+      isNotNull,
+    );
+
+    await tester.tap(editSetupStep4Continue);
+    await tester.pumpAndSettle();
+
+    expect(find.text('LP Gauge'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
-
-    expect(tester.takeException(), isNull);
-    });
+  });
 
 testWidgets(
   'Dashboard Page 1 remains usable on a compact screen',
