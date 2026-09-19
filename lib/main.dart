@@ -619,38 +619,38 @@ class TipsScreen extends StatelessWidget {
 }
 
             Future<void> _openFeedbackEmail(BuildContext context) async {
-              final feedbackUri = Uri(
-                scheme: 'mailto',
-                path: 'lpgmeter.app@gmail.com',
-                queryParameters: {
-                  'subject': 'LP Gauge Feedback',
-                  'body': '''
-            Hi LP Gauge,
-
-            Feedback type: Bug / Suggestion / General feedback
-
-            Please describe your feedback below:
-
-
-            ''',
-              },
-            );
-
-            final launched = await launchUrl(
-              feedbackUri,
-              mode: LaunchMode.externalApplication,
-            );
-
-            if (!launched && context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Could not open your email app. Please email lpgmeter.app@gmail.com directly.',
-                  ),
-                ),
+              final subject = Uri.encodeComponent(
+                'LP Gauge Feedback',
               );
-            }
+
+              final body = Uri.encodeComponent(
+                'Hi LP Gauge,\n\n'
+                'Feedback type: Bug / Suggestion / General feedback\n\n'
+                'Please describe your feedback below:\n\n',
+              );
+
+              final feedbackUri = Uri.parse(
+                 'mailto:lpgmeter.app@gmail.com'
+                 '?subject=$subject'
+                 '&body=$body',
+              );
+
+              final launched = await launchUrl(
+                feedbackUri,
+                mode: LaunchMode.externalApplication,
+              );
+
+              if (!launched && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                    'Could not open your email app. Please email lpgmeter.app@gmail.com directly.',
+                   ),
+                ),
+             );
           }
+}
+
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
