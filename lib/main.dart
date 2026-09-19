@@ -1431,9 +1431,10 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
         return;
       }
 
-      await Navigator.pushReplacementNamed(
+      await Navigator.pushNamedAndRemoveUntil(
         context,
         '/dashboard',
+        (route) => false,
         arguments: {
           'selectedCylinderSizeKg': selectedCylinderSizeKg,
           'calculationResult': result,
