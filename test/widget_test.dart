@@ -236,6 +236,20 @@ void main() {
       find.text('Choose the correct cylinder size'),
       findsOneWidget,
     );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Usage details'), findsOneWidget);
+
+    await tester.tap(find.text('Edit setup'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('What size is your gas cylinder?'),
+      findsOneWidget,
+    );
+
+    expect(tester.takeException(), isNull);
   });
 
 testWidgets(
