@@ -279,10 +279,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 
-  void _handleEditSetup() {
     // Navigate to setup flow to edit existing configuration
-    Navigator.pushNamed(context, '/setup');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -346,7 +343,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               initialCylinderSizeKg: _configuration?.cylinderSizeKg,
               cylinderStartedAt: _cylinderStartedAt,
               currentConfiguration: _configuration,
-              onEditSetup: _handleEditSetup,
+              onEditSetup: () {
+                Navigator.pushNamed(
+                  context,
+                  '/setup',
+                );
+              },
             ),
       },
     );
