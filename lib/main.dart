@@ -945,6 +945,9 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
       arguments['selectedCylinderSize'] as String? ??
           'No cylinder selected';
 
+    final editingConfiguration =
+    arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Setup'),
@@ -1023,6 +1026,7 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
                     arguments: {
                       'selectedCylinderSize': selectedCylinderSize,
                       'selectedCookingPeriods': selectedPeriodsList,
+                      'editingConfiguration': editingConfiguration,
                     },
                   );
                 },
@@ -1046,6 +1050,44 @@ class CookingActivitySelectionScreen extends StatefulWidget {
 class _CookingActivitySelectionScreenState extends State<CookingActivitySelectionScreen> {
   final List<String> activities = ['Tea/Coffee', 'Meal', 'Water'];
   final Map<String, Set<String>> activitySelections = {};
+  bool _restoredEditingConfiguration = false;
+
+  @override
+void didChangeDependencies() {
+  super.didChangeDependencies();
+
+  if (_restoredEditingConfiguration) {
+    return;
+  }
+
+  _restoredEditingConfiguration = true;
+
+  final arguments =
+      ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+
+  final selectedPeriods =
+      (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+          .map((period) => period.toString())
+          .toList();
+
+  final editingConfiguration =
+      arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
+
+  for (final period in selectedPeriods) {
+    final selectedSet =
+        activitySelections.putIfAbsent(period, () => <String>{});
+
+    final savedActivities = editingConfiguration?.periods[period];
+
+    if (savedActivities == null) {
+      continue;
+    }
+
+    selectedSet.addAll(
+      savedActivities.map((activity) => activity.activityName),
+    );
+  }
+}
 
   @override
   Widget build(BuildContext context) {
