@@ -276,6 +276,34 @@ void main() {
       isNotNull,
     );
 
+    await tester.tap(editSetupStep2Continue);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('What do you normally cook or heat?'),
+      findsOneWidget,
+    );
+
+    final teaCoffeeCheckbox =
+        find.widgetWithText(CheckboxListTile, 'Tea/Coffee');
+
+    expect(teaCoffeeCheckbox, findsOneWidget);
+
+    expect(
+      tester.widget<CheckboxListTile>(teaCoffeeCheckbox).value,
+      isTrue,
+    );
+
+    final editSetupStep3Continue =
+      find.widgetWithText(ElevatedButton, 'Continue');
+
+    expect(
+      tester.widget<ElevatedButton>(editSetupStep3Continue).onPressed,
+      isNotNull,
+    );
+
+    expect(tester.takeException(), isNull);
+
     expect(tester.takeException(), isNull);
     });
 
