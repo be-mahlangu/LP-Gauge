@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lpg_cylinder_estimator/widgets/lpg_custom_cylinder.dart';
 import 'package:lpg_cylinder_estimator/main.dart';
@@ -28,10 +29,99 @@ void main() {
   });
 
   test('gauge maps warning states to the approved fill colors', () {
-    expect(LpgCylinderGauge.fillColorForState(LpgGaugeState.normal), const Color(0xFFEEC033));
-    expect(LpgCylinderGauge.fillColorForState(LpgGaugeState.caution), const Color(0xFFF59E0B));
-    expect(LpgCylinderGauge.fillColorForState(LpgGaugeState.critical), const Color(0xFFDC2626));
-  });
+  expect(
+    LpgCylinderGauge.fillColorForState(LpgGaugeState.normal),
+    const Color(0xFFEEC033),
+  );
+  expect(
+    LpgCylinderGauge.fillColorForState(LpgGaugeState.caution),
+    const Color(0xFFF59E0B),
+  );
+  expect(
+    LpgCylinderGauge.fillColorForState(LpgGaugeState.critical),
+    const Color(0xFFDC2626),
+  );
+});
+
+testWidgets(
+  'dashboard displays the correct warning text and colour at each threshold',
+  (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    LpgCalculationResult resultFor(double percentage) {
+      return LpgCalculationResult(
+        availableCylinderMinutes: 100.0,
+        totalDailyUsageMinutes: 10.0,
+        usageByPeriod: const {
+          'Breakfast': 10.0,
+        },
+        remainingPercentage: percentage,
+        estimatedConsumedMinutes: 100.0 - percentage,
+        remainingMinutes: percentage,
+        elapsedDays: 0.0,
+      );
+    }
+
+    Future<void> pumpDashboard(double percentage) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            initialCalculationResult: resultFor(percentage),
+            initialCylinderSizeKg: 9.0,
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+    }
+
+    await pumpDashboard(25.0);
+
+    expect(find.text('Getting low'), findsOneWidget);
+
+    Text warningText =
+        tester.widget<Text>(find.text('Getting low'));
+
+    expect(
+      warningText.style?.color,
+      const Color(0xFFEEC033),
+    );
+
+    await pumpDashboard(15.0);
+
+    expect(find.text('Low'), findsOneWidget);
+
+    warningText =
+        tester.widget<Text>(find.text('Low'));
+
+    expect(
+      warningText.style?.color,
+      const Color(0xFFF59E0B),
+    );
+
+    await pumpDashboard(5.0);
+
+    expect(find.text('Critical'), findsOneWidget);
+
+    warningText =
+        tester.widget<Text>(find.text('Critical'));
+
+    expect(
+      warningText.style?.color,
+      const Color(0xFFDC2626),
+    );
+
+    await pumpDashboard(25.1);
+
+    expect(find.text('Getting low'), findsNothing);
+    expect(find.text('Low'), findsNothing);
+    expect(find.text('Critical'), findsNothing);
+  },
+);
 
   testWidgets('gauge renders full, half, and empty states', (WidgetTester tester) async {
     await tester.pumpWidget(

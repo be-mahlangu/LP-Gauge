@@ -1544,6 +1544,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _getWarningText(double percentage) {
   if (percentage <= 5.0) return 'Critical';
   if (percentage <= 15.0) return 'Low';
+  if (percentage <= 25.0) return 'Getting low';
+
   return '';
 }
 
@@ -1641,9 +1643,9 @@ Center(
                       : widthFromHeight;
 
               final cylinderWidth =
-                  responsiveWidth
-                      .clamp(120.0, 220.0)
-                      .toDouble();
+                responsiveWidth
+                  .clamp(80.0, 220.0)
+                  .toDouble();
 
               final cylinderHeight =
                   cylinderWidth * cylinderAspectRatio;
@@ -1695,9 +1697,11 @@ Text(
                   fontWeight: FontWeight.w600,
                   color: remainingPercentage <= 5.0
                       ? const Color(0xFFDC2626)
-                      : const Color(0xFFF59E0B),
-                ),
-          ),
+                      : remainingPercentage <= 15.0
+                          ? const Color(0xFFF59E0B)
+                          : const Color(0xFFEEC033),
+                    )   
+            ),
         ],
 
         const SizedBox(height: 40),

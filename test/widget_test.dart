@@ -238,6 +238,77 @@ void main() {
     );
   });
 
+testWidgets(
+  'Dashboard Page 1 remains usable on a compact screen',
+  (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({
+      'accepted_terms_version': '1.0',
+    });
+
+    final preferences = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      MyApp(
+        preferences: preferences,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('welcome-setup-button')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('9 kg'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Breakfast'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tea/Coffee'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    final textFields = find.byType(TextFormField);
+
+    await tester.enterText(textFields.at(0), '2');
+    await tester.enterText(textFields.at(1), '5');
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.widgetWithText(ElevatedButton, 'Continue'),
+    );
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+
+    expect(find.text('LP Gauge'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboard-next-page')),
+      findsOneWidget,
+    );
+
+    expect(tester.takeException(), isNull);
+  },
+);
+
   testWidgets('Dashboard renders the 9kg reference summary from the existing calculation result', (WidgetTester tester) async {
     final result = LpgCalculationIntegration.fromOnboarding(
       cylinderSizeLabel: '9 kg',
