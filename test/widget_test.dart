@@ -302,6 +302,25 @@ void main() {
       isNotNull,
     );
 
+    await tester.tap(editSetupStep3Continue);
+    await tester.pumpAndSettle();
+
+    final restoredInputFields = find.byType(TextFormField);
+
+    expect(restoredInputFields, findsNWidgets(2));
+
+    expect(
+      tester.widget<TextFormField>(restoredInputFields.at(0)).controller?.text,
+        '2',
+    );
+
+    expect(
+      tester.widget<TextFormField>(restoredInputFields.at(1)).controller?.text,
+        '5',
+    );
+
+    expect(tester.takeException(), isNull);
+
     expect(tester.takeException(), isNull);
 
     expect(tester.takeException(), isNull);
