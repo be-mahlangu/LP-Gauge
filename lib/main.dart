@@ -1651,10 +1651,14 @@ Center(
                   cylinderWidth * cylinderAspectRatio;
 
               return Center(
-                child: LpgCustomCylinder(
-                  fillPercentage: remainingPercentage,
-                  width: cylinderWidth,
-                  height: cylinderHeight,
+                child: Transform.scale(
+                  scale: 1.27,
+                  alignment: Alignment.topCenter,
+                  child: LpgCustomCylinder(
+                    fillPercentage: remainingPercentage,
+                    width: cylinderWidth,
+                    height: cylinderHeight,
+                  ),
                 ),
               );
             },
