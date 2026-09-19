@@ -1631,11 +1631,11 @@ Center(
               const cylinderAspectRatio = 1.42;
 
               final widthFromScreen =
-                  constraints.maxWidth * 0.48;
+                constraints.maxWidth * 0.60;
 
               final widthFromHeight =
-                  (constraints.maxHeight * 0.72) /
-                      cylinderAspectRatio;
+                (constraints.maxHeight * 0.88) /
+                  cylinderAspectRatio;
 
               final responsiveWidth =
                   widthFromScreen < widthFromHeight
@@ -1643,9 +1643,9 @@ Center(
                       : widthFromHeight;
 
               final cylinderWidth =
-                responsiveWidth
-                  .clamp(80.0, 220.0)
-                  .toDouble();
+                  responsiveWidth
+                      .clamp(80.0, 260.0)
+                      .toDouble();
 
               final cylinderHeight =
                   cylinderWidth * cylinderAspectRatio;
