@@ -1093,9 +1093,13 @@ void didChangeDependencies() {
   Widget build(BuildContext context) {
     final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
     final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
-    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+    final selectedPeriods =
+    (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
         .map((period) => period.toString())
         .toList();
+
+    final editingConfiguration =
+      arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
 
     for (final period in selectedPeriods) {
       activitySelections.putIfAbsent(period, () => <String>{});
@@ -1197,8 +1201,11 @@ void didChangeDependencies() {
                             'selectedCylinderSize': selectedCylinderSize,
                             'selectedCookingPeriods': selectedPeriods,
                             'selectedActivities': {
-                              for (final period in selectedPeriods) period: (activitySelections[period] ?? <String>{}).toList(),
+                              for (final period in selectedPeriods)
+                                period:
+                                  (activitySelections[period] ?? <String>{}).toList(),
                             },
+                            'editingConfiguration': editingConfiguration,
                           },
                         );
                       }
@@ -1251,6 +1258,9 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
   void _ensureControllersForArguments() {
     final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
     final selectedActivities = _selectedActivitiesFromArguments(arguments);
+    final editingConfiguration =
+    arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
+    
     final periodsToRemove = _controllers.keys.where((period) => !selectedActivities.containsKey(period)).toList();
 
     for (final period in periodsToRemove) {
@@ -1270,18 +1280,46 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       final periodControllers = _controllers.putIfAbsent(period, () => <String, Map<String, TextEditingController>>{});
 
       for (final activity in activities) {
-        if (!periodControllers.containsKey(activity)) {
-          final activityControllers = <String, TextEditingController>{};
+      if (!periodControllers.containsKey(activity)) {
+        final activityControllers =
+           <String, TextEditingController>{};
 
-          if (activity == 'Tea/Coffee') {
-            activityControllers['quantity'] = TextEditingController();
-            activityControllers['minutes'] = TextEditingController();
-          } else {
-            activityControllers['duration'] = TextEditingController();
-          }
+        LpgActivityInput? savedActivity;
 
-          periodControllers[activity] = activityControllers;
+        final savedActivities =
+            editingConfiguration?.periods[period] ??
+                const <LpgActivityInput>[];
+
+      for (final saved in savedActivities) {
+        if (saved.activityName == activity) {
+          savedActivity = saved;
+          break;
         }
+      }
+
+      if (activity == 'Tea/Coffee') {
+        activityControllers['quantity'] =
+            TextEditingController(
+          text: savedActivity?.quantity?.toString() ?? '',
+        );
+
+        activityControllers['minutes'] =
+            TextEditingController(
+        text: _formatRestoredNumber(
+          savedActivity?.minutesPerOccurrence,
+        ),
+      );
+    } else {
+      activityControllers['duration'] =
+        TextEditingController(
+      text: _formatRestoredNumber(
+        savedActivity?.durationMinutes,
+      ),
+    );
+  }
+
+  periodControllers[activity] = activityControllers;
+}
       }
     }
   }
@@ -1456,6 +1494,18 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       ),
     );
   }
+
+  String _formatRestoredNumber(double? value) {
+      if (value == null) {
+        return '';
+      }
+
+      if (value == value.roundToDouble()) {
+        return value.toInt().toString();
+      }
+
+      return value.toString();
+    }
 
   @override
   Widget build(BuildContext context) {
