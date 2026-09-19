@@ -763,6 +763,7 @@ class _SetupScreenState extends State<SetupScreen> {
   final List<String> cylinderSizes = ['2 kg', '3 kg', '5 kg', '9 kg', '14 kg', '19 kg'];
   String? selectedSize;
   bool _restoredEditingConfiguration = false;
+  final Set<String> selectedPeriods = {};
 
   @override
   void didChangeDependencies() {
@@ -875,11 +876,18 @@ class _SetupScreenState extends State<SetupScreen> {
                 onPressed: selectedSize == null
                     ? null
                     : () {
-                        Navigator.pushNamed(
-                          context,
-                          '/cooking-periods',
-                          arguments: selectedSize,
-                        );
+                          final routeArguments =
+                            ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+
+                          Navigator.pushNamed(
+                            context,
+                            '/cooking-periods',
+                            arguments: {
+                              'selectedCylinderSize': selectedSize,
+                              'editingConfiguration':
+                                  routeArguments?['editingConfiguration'],
+                            },
+                          );
                       },
                 child: const Text('Continue'),
               ),
@@ -901,10 +909,41 @@ class CookingPeriodSelectionScreen extends StatefulWidget {
 class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScreen> {
   final List<String> cookingPeriods = ['Breakfast', 'Lunch', 'Dinner', 'Supper'];
   final Set<String> selectedPeriods = {};
+  bool _restoredEditingConfiguration = false;
+
+  @override
+  void didChangeDependencies() {
+  super.didChangeDependencies();
+
+  if (_restoredEditingConfiguration) {
+    return;
+  }
+
+  _restoredEditingConfiguration = true;
+
+  final arguments =
+      ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+
+  final editingConfiguration =
+      arguments?['editingConfiguration'] as ActiveCylinderConfiguration?;
+
+  if (editingConfiguration == null) {
+    return;
+  }
+
+  selectedPeriods.addAll(
+    editingConfiguration.periods.keys,
+  );
+}
 
   @override
   Widget build(BuildContext context) {
-    final selectedCylinderSize = ModalRoute.of(context)?.settings.arguments as String? ?? 'No cylinder selected';
+    final arguments =
+      ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+
+    final selectedCylinderSize =
+      arguments['selectedCylinderSize'] as String? ??
+          'No cylinder selected';
 
     return Scaffold(
       appBar: AppBar(
