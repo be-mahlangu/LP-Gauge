@@ -1,4 +1,4 @@
-package com.example.lpg_cylinder_estimator
+package com.lpgauge.app
 
 import io.flutter.embedding.android.FlutterActivity
 
