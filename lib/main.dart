@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -71,12 +72,20 @@ double _parseCylinderSizeKg(String value) {
   final numericText = cleaned.replaceAll(RegExp(r'[^0-9.]'), '');
 
   if (numericText.isEmpty) {
-    throw ArgumentError.value(value, 'value', 'Unsupported cylinder size value.');
+    throw ArgumentError.value(
+      value,
+      'value',
+      'Unsupported cylinder size value.',
+    );
   }
 
   final parsed = double.tryParse(numericText);
   if (parsed == null) {
-    throw ArgumentError.value(value, 'value', 'Unsupported cylinder size value.');
+    throw ArgumentError.value(
+      value,
+      'value',
+      'Unsupported cylinder size value.',
+    );
   }
 
   return parsed;
@@ -109,6 +118,8 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
   @override
   void initState() {
     super.initState();
@@ -126,32 +137,38 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _calculationResultNotifier.dispose();
     super.dispose();
   }
 
   late DateTime? _cylinderStartedAt = widget.initialCylinderStartedAt;
-  late ActiveCylinderConfiguration? _configuration = widget.initialConfiguration;
+  late ActiveCylinderConfiguration? _configuration =
+      widget.initialConfiguration;
   late LpgCalculationResult? _calculationResult = widget.initialCalculation;
+  late final ValueNotifier<LpgCalculationResult?> _calculationResultNotifier =
+      ValueNotifier(widget.initialCalculation);
+  bool _refillInProgress = false;
 
   static const String _termsAcceptedVersionKey = 'accepted_terms_version';
   static const String _currentTermsVersion = '1.0';
 
-    bool get _hasAcceptedCurrentTerms {
-      return widget.preferences?.getString(_termsAcceptedVersionKey) ==
-      _currentTermsVersion;
-      }
+  bool get _hasAcceptedCurrentTerms {
+    return widget.preferences?.getString(_termsAcceptedVersionKey) ==
+        _currentTermsVersion;
+  }
 
-    String get _startupRoute {
-      if (!_hasAcceptedCurrentTerms) {
-        return '/terms';
-      }
-
-      if (_calculationResult == null) {
-        return '/welcome';
-      }
-
-      return '/dashboard';
+  String get _startupRoute {
+    if (!_hasAcceptedCurrentTerms) {
+      return '/terms';
     }
+
+    if (_calculationResult == null) {
+      return '/welcome';
+    }
+
+    return '/dashboard';
+  }
+
   Future<void> _acceptTerms(BuildContext context) async {
     await widget.preferences?.setString(
       _termsAcceptedVersionKey,
@@ -188,7 +205,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _evaluateCurrentCalculation() async {
     final cylinderStartedAt = _cylinderStartedAt;
     final configuration = _configuration;
-    if (cylinderStartedAt == null || configuration == null || widget.notificationCoordinator == null) {
+    if (cylinderStartedAt == null ||
+        configuration == null ||
+        widget.notificationCoordinator == null) {
       return;
     }
 
@@ -204,6 +223,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         _calculationResult = calculation;
+        _calculationResultNotifier.value = calculation;
       });
     }
     await widget.notificationCoordinator!.evaluate(
@@ -219,7 +239,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<DateTime> _saveConfiguration(ActiveCylinderConfiguration configuration) async {
+  Future<DateTime> _saveConfiguration(
+    ActiveCylinderConfiguration configuration,
+  ) async {
     try {
       final cylinderStartedAt = await _ensureCylinderStarted();
       await widget.configurationStorage?.save(configuration);
@@ -239,11 +261,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         if (mounted) {
           setState(() {
             _calculationResult = calculation;
+            _calculationResultNotifier.value = calculation;
           });
         }
         await widget.notificationCoordinator?.evaluate(
           cylinderStartedAt: cylinderStartedAt,
-            remainingPercentage: calculation.remainingPercentage,
+          remainingPercentage: calculation.remainingPercentage,
         );
       }
 
@@ -252,7 +275,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       if (mounted) {
         _showErrorDialog(e.userMessage);
       }
-      LpgErrorLogger.logTechnicalError('_saveConfiguration', e.technicalMessage);
+      LpgErrorLogger.logTechnicalError(
+        '_saveConfiguration',
+        e.technicalMessage,
+      );
       rethrow;
     } catch (e) {
       if (mounted) {
@@ -263,9 +289,72 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _refillCylinder() async {
+    if (_refillInProgress) {
+      return;
+    }
+
+    _refillInProgress = true;
+    try {
+      final configuration = _configuration;
+      final startTimeStorage = widget.startTimeStorage;
+      if (configuration == null || startTimeStorage == null) {
+        throw StorageException(
+          userMessage: 'Could not refill the cylinder. Please try again.',
+          technicalMessage:
+              'Refill requires a saved cylinder configuration and start-time storage.',
+        );
+      }
+
+      final cylinderStartedAt = widget.now();
+      await startTimeStorage.save(cylinderStartedAt);
+
+      final calculation = _restoreCalculation(
+        cylinderStartedAt: cylinderStartedAt,
+        configuration: configuration,
+        now: () => cylinderStartedAt,
+      );
+      if (calculation == null) {
+        throw StateError('Could not calculate the refilled cylinder state.');
+      }
+
+      await widget.notificationCoordinator?.clearPreviousCycleNotifications();
+
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _cylinderStartedAt = cylinderStartedAt;
+        _calculationResult = calculation;
+        _calculationResultNotifier.value = calculation;
+      });
+    } on StorageException catch (e) {
+      if (mounted) {
+        _showErrorDialog(e.userMessage);
+      }
+      LpgErrorLogger.logTechnicalError('_refillCylinder', e.technicalMessage);
+    } catch (e) {
+      if (mounted) {
+        _showErrorDialog('Could not refill the cylinder. Please try again.');
+      }
+      LpgErrorLogger.logTechnicalError('_refillCylinder', e.toString());
+    } finally {
+      _refillInProgress = false;
+    }
+  }
+
   void _showErrorDialog(String message) {
+    final dialogContext = _navigatorKey.currentContext;
+    if (dialogContext == null) {
+      LpgErrorLogger.logTechnicalError(
+        '_showErrorDialog',
+        'Could not display error because the navigator is unavailable: $message',
+      );
+      return;
+    }
+
     showDialog(
-      context: context,
+      context: dialogContext,
       builder: (context) => AlertDialog(
         title: const Text('Error'),
         content: Text(message),
@@ -279,11 +368,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 
-    // Navigate to setup flow to edit existing configuration
+  // Navigate to setup flow to edit existing configuration
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'LP Gauge',
       theme: ThemeData(
         fontFamily: 'Inter',
@@ -313,55 +403,48 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             fontWeight: FontWeight.w700,
             color: Color(0xFF0B2347),
           ),
-          bodyLarge: TextStyle(
-            fontSize: 16,
-            color: Color(0xFF3D485E),
-          ),
-          bodyMedium: TextStyle(
-            fontSize: 14,
-            color: Color(0xFF7B8493),
-          ),
+          bodyLarge: TextStyle(fontSize: 16, color: Color(0xFF3D485E)),
+          bodyMedium: TextStyle(fontSize: 14, color: Color(0xFF7B8493)),
         ),
       ),
       initialRoute: _startupRoute,
       routes: {
-        '/terms': (context) => TermsScreen(
-          onAccept: () => _acceptTerms(context),
-        ),
+        '/terms': (context) =>
+            TermsScreen(onAccept: () => _acceptTerms(context)),
         '/welcome': (context) => const WelcomeScreen(),
         '/tips': (context) => const TipsScreen(),
         '/setup': (context) => const SetupScreen(),
         '/cooking-periods': (context) => const CookingPeriodSelectionScreen(),
-        '/cooking-activities': (context) => const CookingActivitySelectionScreen(),
-        '/duration-quantity-inputs': (context) => DurationAndQuantityInputScreen(
+        '/cooking-activities': (context) =>
+            const CookingActivitySelectionScreen(),
+        '/duration-quantity-inputs': (context) =>
+            DurationAndQuantityInputScreen(
               cylinderStartedAt: _cylinderStartedAt,
               onConfigurationSaved: _saveConfiguration,
-            now: widget.now,
+              now: widget.now,
             ),
         '/dashboard': (context) => DashboardScreen(
-            initialCalculationResult: _calculationResult,
-              initialCylinderSizeKg: _configuration?.cylinderSizeKg,
-              cylinderStartedAt: _cylinderStartedAt,
-              currentConfiguration: _configuration,
-              onEditSetup: () {
-                Navigator.pushNamed(
-                  context,
-                  '/setup',
-                  arguments: {
-                    'editingConfiguration': _configuration,
-                  },
-                );
-              },
-            ),
+          initialCalculationResult: _calculationResult,
+          initialCylinderSizeKg: _configuration?.cylinderSizeKg,
+          cylinderStartedAt: _cylinderStartedAt,
+          currentConfiguration: _configuration,
+          calculationResultListenable: _calculationResultNotifier,
+          onRefill: _refillCylinder,
+          onEditSetup: () {
+            Navigator.pushNamed(
+              context,
+              '/setup',
+              arguments: {'editingConfiguration': _configuration},
+            );
+          },
+        ),
       },
     );
   }
 }
+
 class TermsScreen extends StatefulWidget {
-  const TermsScreen({
-    super.key,
-    required this.onAccept,
-  });
+  const TermsScreen({super.key, required this.onAccept});
 
   final Future<void> Function() onAccept;
 
@@ -374,14 +457,11 @@ class _TermsScreenState extends State<TermsScreen> {
   bool _isSaving = false;
 
   static final Uri _termsUri = Uri.parse(
-  'https://be-mahlangu.github.io/lp-gauge-legal/terms.html',
+    'https://be-mahlangu.github.io/lp-gauge-legal/terms.html',
   );
 
   Future<void> _openTerms() async {
-    await launchUrl(
-      _termsUri,
-      mode: LaunchMode.externalApplication,
-    );
+    await launchUrl(_termsUri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _continue() async {
@@ -405,15 +485,10 @@ class _TermsScreenState extends State<TermsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Terms & Conditions'),
-      ),
+      appBar: AppBar(title: const Text('Terms & Conditions')),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 24,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -468,11 +543,8 @@ class _TermsScreenState extends State<TermsScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   key: const ValueKey('accept-terms-button'),
-                  onPressed:
-                      _accepted && !_isSaving ? _continue : null,
-                  child: Text(
-                    _isSaving ? 'Saving...' : 'Accept and continue',
-                  ),
+                  onPressed: _accepted && !_isSaving ? _continue : null,
+                  child: Text(_isSaving ? 'Saving...' : 'Accept and continue'),
                 ),
               ),
             ],
@@ -522,15 +594,10 @@ class TipsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tips'),
-      ),
+      appBar: AppBar(title: const Text('Tips')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 24,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           children: [
             Text(
               'Improve your estimate',
@@ -558,10 +625,7 @@ class TipsScreen extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        tip.$1,
-                        color: const Color(0xFF0B2347),
-                      ),
+                      Icon(tip.$1, color: const Color(0xFF0B2347)),
 
                       const SizedBox(width: 16),
 
@@ -571,9 +635,7 @@ class TipsScreen extends StatelessWidget {
                           children: [
                             Text(
                               tip.$2,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge
+                              style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF0B2347),
@@ -600,9 +662,7 @@ class TipsScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                border: Border.all(
-                  color: const Color(0xFFD9DDE3),
-                ),
+                border: Border.all(color: const Color(0xFFD9DDE3)),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -618,39 +678,36 @@ class TipsScreen extends StatelessWidget {
   }
 }
 
-            Future<void> _openFeedbackEmail(BuildContext context) async {
-              final subject = Uri.encodeComponent(
-                'LP Gauge Feedback',
-              );
+Future<void> _openFeedbackEmail(BuildContext context) async {
+  final subject = Uri.encodeComponent('LP Gauge Feedback');
 
-              final body = Uri.encodeComponent(
-                'Hi LP Gauge,\n\n'
-                'Feedback type: Bug / Suggestion / General feedback\n\n'
-                'Please describe your feedback below:\n\n',
-              );
+  final body = Uri.encodeComponent(
+    'Hi LP Gauge,\n\n'
+    'Feedback type: Bug / Suggestion / General feedback\n\n'
+    'Please describe your feedback below:\n\n',
+  );
 
-              final feedbackUri = Uri.parse(
-                 'mailto:lpgmeter.app@gmail.com'
-                 '?subject=$subject'
-                 '&body=$body',
-              );
+  final feedbackUri = Uri.parse(
+    'mailto:lpgmeter.app@gmail.com'
+    '?subject=$subject'
+    '&body=$body',
+  );
 
-              final launched = await launchUrl(
-                feedbackUri,
-                mode: LaunchMode.externalApplication,
-              );
+  final launched = await launchUrl(
+    feedbackUri,
+    mode: LaunchMode.externalApplication,
+  );
 
-              if (!launched && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                    'Could not open your email app. Please email lpgmeter.app@gmail.com directly.',
-                   ),
-                ),
-             );
-          }
+  if (!launched && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not open your email app. Please email lpgmeter.app@gmail.com directly.',
+        ),
+      ),
+    );
+  }
 }
-
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -660,10 +717,7 @@ class WelcomeScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 32,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           child: Column(
             children: [
               Expanded(
@@ -709,10 +763,7 @@ class WelcomeScreen extends StatelessWidget {
                 child: ElevatedButton(
                   key: const ValueKey('welcome-setup-button'),
                   onPressed: () {
-                    Navigator.pushNamed(
-                      context,
-                      '/setup',
-                    );
+                    Navigator.pushNamed(context, '/setup');
                   },
                   child: const Text('Set up my cylinder'),
                 ),
@@ -723,17 +774,14 @@ class WelcomeScreen extends StatelessWidget {
               TextButton.icon(
                 key: const ValueKey('welcome-tips-button'),
                 onPressed: () {
-                  Navigator.pushNamed(
-                    context,
-                    '/tips',
-                  );
+                  Navigator.pushNamed(context, '/tips');
                 },
                 icon: const Icon(Icons.lightbulb_outline),
                 label: const Text('Tips'),
               ),
 
               const SizedBox(height: 8),
-              
+
               TextButton.icon(
                 key: const ValueKey('welcome-feedback-button'),
                 onPressed: () {
@@ -760,7 +808,14 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  final List<String> cylinderSizes = ['2 kg', '3 kg', '5 kg', '9 kg', '14 kg', '19 kg'];
+  final List<String> cylinderSizes = [
+    '2 kg',
+    '3 kg',
+    '5 kg',
+    '9 kg',
+    '14 kg',
+    '19 kg',
+  ];
   String? selectedSize;
   bool _restoredEditingConfiguration = false;
   final Set<String> selectedPeriods = {};
@@ -769,11 +824,11 @@ class _SetupScreenState extends State<SetupScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-      if (_restoredEditingConfiguration) {
-        return;
-      }
+    if (_restoredEditingConfiguration) {
+      return;
+    }
 
-      _restoredEditingConfiguration = true;
+    _restoredEditingConfiguration = true;
 
     final arguments =
         ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
@@ -795,9 +850,7 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Setup'),
-      ),
+      appBar: AppBar(title: const Text('Setup')),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
@@ -806,9 +859,9 @@ class _SetupScreenState extends State<SetupScreen> {
             // Progress indicator
             Text(
               'Step 1 of 4',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF7B8493),
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF7B8493)),
             ),
             const SizedBox(height: 16),
             Text(
@@ -831,7 +884,9 @@ class _SetupScreenState extends State<SetupScreen> {
                       });
                     },
                     child: Card(
-                      color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
@@ -848,7 +903,8 @@ class _SetupScreenState extends State<SetupScreen> {
                             if (isSelected)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
-                                child: Icon(Icons.check_circle, 
+                                child: Icon(
+                                  Icons.check_circle,
                                   color: Colors.white,
                                   size: 20,
                                 ),
@@ -858,7 +914,9 @@ class _SetupScreenState extends State<SetupScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                                color: isSelected
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                           ],
@@ -876,18 +934,19 @@ class _SetupScreenState extends State<SetupScreen> {
                 onPressed: selectedSize == null
                     ? null
                     : () {
-                          final routeArguments =
-                            ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+                        final routeArguments =
+                            ModalRoute.of(context)?.settings.arguments
+                                as Map<String, dynamic>?;
 
-                          Navigator.pushNamed(
-                            context,
-                            '/cooking-periods',
-                            arguments: {
-                              'selectedCylinderSize': selectedSize,
-                              'editingConfiguration':
-                                  routeArguments?['editingConfiguration'],
-                            },
-                          );
+                        Navigator.pushNamed(
+                          context,
+                          '/cooking-periods',
+                          arguments: {
+                            'selectedCylinderSize': selectedSize,
+                            'editingConfiguration':
+                                routeArguments?['editingConfiguration'],
+                          },
+                        );
                       },
                 child: const Text('Continue'),
               ),
@@ -903,55 +962,58 @@ class CookingPeriodSelectionScreen extends StatefulWidget {
   const CookingPeriodSelectionScreen({super.key});
 
   @override
-  State<CookingPeriodSelectionScreen> createState() => _CookingPeriodSelectionScreenState();
+  State<CookingPeriodSelectionScreen> createState() =>
+      _CookingPeriodSelectionScreenState();
 }
 
-class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScreen> {
-  final List<String> cookingPeriods = ['Breakfast', 'Lunch', 'Dinner', 'Supper'];
+class _CookingPeriodSelectionScreenState
+    extends State<CookingPeriodSelectionScreen> {
+  final List<String> cookingPeriods = [
+    'Breakfast',
+    'Lunch',
+    'Dinner',
+    'Supper',
+  ];
   final Set<String> selectedPeriods = {};
   bool _restoredEditingConfiguration = false;
 
   @override
   void didChangeDependencies() {
-  super.didChangeDependencies();
+    super.didChangeDependencies();
 
-  if (_restoredEditingConfiguration) {
-    return;
+    if (_restoredEditingConfiguration) {
+      return;
+    }
+
+    _restoredEditingConfiguration = true;
+
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+
+    final editingConfiguration =
+        arguments?['editingConfiguration'] as ActiveCylinderConfiguration?;
+
+    if (editingConfiguration == null) {
+      return;
+    }
+
+    selectedPeriods.addAll(editingConfiguration.periods.keys);
   }
-
-  _restoredEditingConfiguration = true;
-
-  final arguments =
-      ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
-
-  final editingConfiguration =
-      arguments?['editingConfiguration'] as ActiveCylinderConfiguration?;
-
-  if (editingConfiguration == null) {
-    return;
-  }
-
-  selectedPeriods.addAll(
-    editingConfiguration.periods.keys,
-  );
-}
 
   @override
   Widget build(BuildContext context) {
     final arguments =
-      ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+        {};
 
     final selectedCylinderSize =
-      arguments['selectedCylinderSize'] as String? ??
-          'No cylinder selected';
+        arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
 
     final editingConfiguration =
-    arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
+        arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Setup'),
-      ),
+      appBar: AppBar(title: const Text('Setup')),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
@@ -960,9 +1022,9 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
             // Progress indicator
             Text(
               'Step 2 of 4',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF7B8493),
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF7B8493)),
             ),
             const SizedBox(height: 16),
             Text(
@@ -973,13 +1035,16 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
             Expanded(
               child: ListView.separated(
                 itemCount: cookingPeriods.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final period = cookingPeriods[index];
                   final isSelected = selectedPeriods.contains(period);
 
                   return Card(
-                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white,
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
@@ -993,7 +1058,9 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
                       title: Text(
                         period,
                         style: TextStyle(
-                          color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                          color: isSelected
+                              ? Colors.white
+                              : Theme.of(context).colorScheme.onSurface,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1018,18 +1085,20 @@ class _CookingPeriodSelectionScreenState extends State<CookingPeriodSelectionScr
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: selectedPeriods.isEmpty ? null : () {
-                  final selectedPeriodsList = selectedPeriods.toList();
-                  Navigator.pushNamed(
-                    context,
-                    '/cooking-activities',
-                    arguments: {
-                      'selectedCylinderSize': selectedCylinderSize,
-                      'selectedCookingPeriods': selectedPeriodsList,
-                      'editingConfiguration': editingConfiguration,
-                    },
-                  );
-                },
+                onPressed: selectedPeriods.isEmpty
+                    ? null
+                    : () {
+                        final selectedPeriodsList = selectedPeriods.toList();
+                        Navigator.pushNamed(
+                          context,
+                          '/cooking-activities',
+                          arguments: {
+                            'selectedCylinderSize': selectedCylinderSize,
+                            'selectedCookingPeriods': selectedPeriodsList,
+                            'editingConfiguration': editingConfiguration,
+                          },
+                        );
+                      },
                 child: const Text('Continue'),
               ),
             ),
@@ -1044,74 +1113,83 @@ class CookingActivitySelectionScreen extends StatefulWidget {
   const CookingActivitySelectionScreen({super.key});
 
   @override
-  State<CookingActivitySelectionScreen> createState() => _CookingActivitySelectionScreenState();
+  State<CookingActivitySelectionScreen> createState() =>
+      _CookingActivitySelectionScreenState();
 }
 
-class _CookingActivitySelectionScreenState extends State<CookingActivitySelectionScreen> {
+class _CookingActivitySelectionScreenState
+    extends State<CookingActivitySelectionScreen> {
   final List<String> activities = ['Tea/Coffee', 'Meal', 'Water'];
   final Map<String, Set<String>> activitySelections = {};
   bool _restoredEditingConfiguration = false;
 
   @override
-void didChangeDependencies() {
-  super.didChangeDependencies();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
 
-  if (_restoredEditingConfiguration) {
-    return;
-  }
-
-  _restoredEditingConfiguration = true;
-
-  final arguments =
-      ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
-
-  final selectedPeriods =
-      (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
-          .map((period) => period.toString())
-          .toList();
-
-  final editingConfiguration =
-      arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
-
-  for (final period in selectedPeriods) {
-    final selectedSet =
-        activitySelections.putIfAbsent(period, () => <String>{});
-
-    final savedActivities = editingConfiguration?.periods[period];
-
-    if (savedActivities == null) {
-      continue;
+    if (_restoredEditingConfiguration) {
+      return;
     }
 
-    selectedSet.addAll(
-      savedActivities.map((activity) => activity.activityName),
-    );
+    _restoredEditingConfiguration = true;
+
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+        {};
+
+    final selectedPeriods =
+        (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+            .map((period) => period.toString())
+            .toList();
+
+    final editingConfiguration =
+        arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
+
+    for (final period in selectedPeriods) {
+      final selectedSet = activitySelections.putIfAbsent(
+        period,
+        () => <String>{},
+      );
+
+      final savedActivities = editingConfiguration?.periods[period];
+
+      if (savedActivities == null) {
+        continue;
+      }
+
+      selectedSet.addAll(
+        savedActivities.map((activity) => activity.activityName),
+      );
+    }
   }
-}
 
   @override
   Widget build(BuildContext context) {
-    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
-    final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+        {};
+    final selectedCylinderSize =
+        arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
     final selectedPeriods =
-    (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
-        .map((period) => period.toString())
-        .toList();
+        (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+            .map((period) => period.toString())
+            .toList();
 
     final editingConfiguration =
-      arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
+        arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
 
     for (final period in selectedPeriods) {
       activitySelections.putIfAbsent(period, () => <String>{});
     }
 
-    final canContinue = selectedPeriods.isNotEmpty &&
-        selectedPeriods.every((period) => (activitySelections[period]?.isNotEmpty ?? false));
+    final canContinue =
+        selectedPeriods.isNotEmpty &&
+        selectedPeriods.every(
+          (period) => (activitySelections[period]?.isNotEmpty ?? false),
+        );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Setup'),
-      ),
+      appBar: AppBar(title: const Text('Setup')),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
@@ -1120,9 +1198,9 @@ void didChangeDependencies() {
             // Progress indicator
             Text(
               'Step 3 of 4',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF7B8493),
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF7B8493)),
             ),
             const SizedBox(height: 16),
             Text(
@@ -1130,64 +1208,58 @@ void didChangeDependencies() {
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 24),
-              Expanded(
-  child: ListView.separated(
-    itemCount: selectedPeriods.length,
-    separatorBuilder: (context, index) =>
-        const SizedBox(height: 24),
-    itemBuilder: (context, index) {
-      final period = selectedPeriods[index];
-      final selectedActivities =
-          activitySelections[period] ?? <String>{};
+            Expanded(
+              child: ListView.separated(
+                itemCount: selectedPeriods.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 24),
+                itemBuilder: (context, index) {
+                  final period = selectedPeriods[index];
+                  final selectedActivities =
+                      activitySelections[period] ?? <String>{};
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            period,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-          ),
-          const SizedBox(height: 12),
-          ...activities.map((activity) {
-            final isSelected =
-                selectedActivities.contains(activity);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        period,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ...activities.map((activity) {
+                        final isSelected = selectedActivities.contains(
+                          activity,
+                        );
 
-            return Padding(
-              padding: const EdgeInsets.only(
-                left: 8,
-                bottom: 12,
-              ),
-              child: CheckboxListTile(
-                value: isSelected,
-                title: Text(activity),
-                controlAffinity:
-                    ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (bool? value) {
-                  setState(() {
-                    final selectedSet =
-                        activitySelections.putIfAbsent(
-                      period,
-                      () => <String>{},
-                    );
+                        return Padding(
+                          padding: const EdgeInsets.only(left: 8, bottom: 12),
+                          child: CheckboxListTile(
+                            value: isSelected,
+                            title: Text(activity),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            contentPadding: EdgeInsets.zero,
+                            onChanged: (bool? value) {
+                              setState(() {
+                                final selectedSet = activitySelections
+                                    .putIfAbsent(period, () => <String>{});
 
-                    if (value == true) {
-                      selectedSet.add(activity);
-                    } else {
-                      selectedSet.remove(activity);
-                    }
-                  });
+                                if (value == true) {
+                                  selectedSet.add(activity);
+                                } else {
+                                  selectedSet.remove(activity);
+                                }
+                              });
+                            },
+                          ),
+                        );
+                      }),
+                    ],
+                  );
                 },
               ),
-            );
-          }),
-        ],
-      );
-    },
-  ),
-),
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -1203,7 +1275,8 @@ void didChangeDependencies() {
                             'selectedActivities': {
                               for (final period in selectedPeriods)
                                 period:
-                                  (activitySelections[period] ?? <String>{}).toList(),
+                                    (activitySelections[period] ?? <String>{})
+                                        .toList(),
                             },
                             'editingConfiguration': editingConfiguration,
                           },
@@ -1229,21 +1302,29 @@ class DurationAndQuantityInputScreen extends StatefulWidget {
   });
 
   final DateTime? cylinderStartedAt;
-  final Future<DateTime> Function(ActiveCylinderConfiguration configuration) onConfigurationSaved;
+  final Future<DateTime> Function(ActiveCylinderConfiguration configuration)
+  onConfigurationSaved;
   final DateTime Function() now;
 
   @override
-  State<DurationAndQuantityInputScreen> createState() => _DurationAndQuantityInputScreenState();
+  State<DurationAndQuantityInputScreen> createState() =>
+      _DurationAndQuantityInputScreenState();
 }
 
-class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInputScreen> {
-  final Map<String, Map<String, Map<String, TextEditingController>>> _controllers = {};
+class _DurationAndQuantityInputScreenState
+    extends State<DurationAndQuantityInputScreen> {
+  final Map<String, Map<String, Map<String, TextEditingController>>>
+  _controllers = {};
   LpgCalculationResult? _calculationResult;
 
   LpgCalculationResult? get calculationResult => _calculationResult;
 
-  Map<String, List<String>> _selectedActivitiesFromArguments(Map<String, dynamic>? arguments) {
-    final selectedActivities = arguments?['selectedActivities'] as Map<String, dynamic>? ?? <String, dynamic>{};
+  Map<String, List<String>> _selectedActivitiesFromArguments(
+    Map<String, dynamic>? arguments,
+  ) {
+    final selectedActivities =
+        arguments?['selectedActivities'] as Map<String, dynamic>? ??
+        <String, dynamic>{};
     final mapped = <String, List<String>>{};
 
     for (final entry in selectedActivities.entries) {
@@ -1256,12 +1337,16 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
   }
 
   void _ensureControllersForArguments() {
-    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+        {};
     final selectedActivities = _selectedActivitiesFromArguments(arguments);
     final editingConfiguration =
-    arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
-    
-    final periodsToRemove = _controllers.keys.where((period) => !selectedActivities.containsKey(period)).toList();
+        arguments['editingConfiguration'] as ActiveCylinderConfiguration?;
+
+    final periodsToRemove = _controllers.keys
+        .where((period) => !selectedActivities.containsKey(period))
+        .toList();
 
     for (final period in periodsToRemove) {
       final controllers = _controllers.remove(period);
@@ -1277,58 +1362,56 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
     for (final entry in selectedActivities.entries) {
       final period = entry.key;
       final activities = entry.value;
-      final periodControllers = _controllers.putIfAbsent(period, () => <String, Map<String, TextEditingController>>{});
+      final periodControllers = _controllers.putIfAbsent(
+        period,
+        () => <String, Map<String, TextEditingController>>{},
+      );
 
       for (final activity in activities) {
-      if (!periodControllers.containsKey(activity)) {
-        final activityControllers =
-           <String, TextEditingController>{};
+        if (!periodControllers.containsKey(activity)) {
+          final activityControllers = <String, TextEditingController>{};
 
-        LpgActivityInput? savedActivity;
+          LpgActivityInput? savedActivity;
 
-        final savedActivities =
-            editingConfiguration?.periods[period] ??
-                const <LpgActivityInput>[];
+          final savedActivities =
+              editingConfiguration?.periods[period] ??
+              const <LpgActivityInput>[];
 
-      for (final saved in savedActivities) {
-        if (saved.activityName == activity) {
-          savedActivity = saved;
-          break;
+          for (final saved in savedActivities) {
+            if (saved.activityName == activity) {
+              savedActivity = saved;
+              break;
+            }
+          }
+
+          if (activity == 'Tea/Coffee') {
+            activityControllers['quantity'] = TextEditingController(
+              text: savedActivity?.quantity?.toString() ?? '',
+            );
+
+            activityControllers['minutes'] = TextEditingController(
+              text: _formatRestoredNumber(savedActivity?.minutesPerOccurrence),
+            );
+          } else {
+            activityControllers['duration'] = TextEditingController(
+              text: _formatRestoredNumber(savedActivity?.durationMinutes),
+            );
+          }
+
+          periodControllers[activity] = activityControllers;
         }
-      }
-
-      if (activity == 'Tea/Coffee') {
-        activityControllers['quantity'] =
-            TextEditingController(
-          text: savedActivity?.quantity?.toString() ?? '',
-        );
-
-        activityControllers['minutes'] =
-            TextEditingController(
-        text: _formatRestoredNumber(
-          savedActivity?.minutesPerOccurrence,
-        ),
-      );
-    } else {
-      activityControllers['duration'] =
-        TextEditingController(
-      text: _formatRestoredNumber(
-        savedActivity?.durationMinutes,
-      ),
-    );
-  }
-
-  periodControllers[activity] = activityControllers;
-}
       }
     }
   }
 
   bool get _canContinue {
-    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
-    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
-        .map((period) => period.toString())
-        .toList();
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+        {};
+    final selectedPeriods =
+        (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+            .map((period) => period.toString())
+            .toList();
     final selectedActivities = _selectedActivitiesFromArguments(arguments);
 
     // Only check that required structure is present.
@@ -1349,17 +1432,25 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
 
   Future<void> _runCalculationIntegration() async {
     try {
-      final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
-      final selectedCylinderSize = arguments['selectedCylinderSize'] as String? ?? 'No cylinder selected';
-      final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
-          .map((period) => period.toString())
-          .toList();
+      final arguments =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+          {};
+      final selectedCylinderSize =
+          arguments['selectedCylinderSize'] as String? ??
+          'No cylinder selected';
+      final selectedPeriods =
+          (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+              .map((period) => period.toString())
+              .toList();
       final selectedActivities = _selectedActivitiesFromArguments(arguments);
 
       // Validate that periods and activities are properly configured
       LpgInputValidator.validatePeriodsSelected(selectedPeriods);
       for (final period in selectedPeriods) {
-        LpgInputValidator.validateActivitiesConfigured(period, selectedActivities);
+        LpgInputValidator.validateActivitiesConfigured(
+          period,
+          selectedActivities,
+        );
       }
 
       final periods = <String, List<LpgActivityInput>>{};
@@ -1376,8 +1467,14 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
             final minutesText = activityControllers?['minutes']?.text;
 
             // Validate using the validator
-            final quantity = LpgInputValidator.validateQuantity(quantityText, 'Tea/Coffee quantity');
-            final minutes = LpgInputValidator.validateDuration(minutesText, 'Tea/Coffee minutes');
+            final quantity = LpgInputValidator.validateQuantity(
+              quantityText,
+              'Tea/Coffee quantity',
+            );
+            final minutes = LpgInputValidator.validateDuration(
+              minutesText,
+              'Tea/Coffee minutes',
+            );
 
             mappedActivities.add(
               LpgActivityInput.teaCoffee(
@@ -1389,12 +1486,19 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
             final durationText = activityControllers?['duration']?.text;
 
             // Validate using the validator
-            final duration = LpgInputValidator.validateDuration(durationText, activity);
+            final duration = LpgInputValidator.validateDuration(
+              durationText,
+              activity,
+            );
 
             if (activity == 'Meal') {
-              mappedActivities.add(LpgActivityInput.meal(durationMinutes: duration));
+              mappedActivities.add(
+                LpgActivityInput.meal(durationMinutes: duration),
+              );
             } else {
-              mappedActivities.add(LpgActivityInput.water(durationMinutes: duration));
+              mappedActivities.add(
+                LpgActivityInput.water(durationMinutes: duration),
+              );
             }
           }
         }
@@ -1408,7 +1512,9 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
         cylinderSizeKg: _parseCylinderSizeKg(selectedCylinderSize),
         periods: periods,
       );
-      final cylinderStartedAt = await widget.onConfigurationSaved(configuration);
+      final cylinderStartedAt = await widget.onConfigurationSaved(
+        configuration,
+      );
       final now = widget.now();
       final elapsedDays = LpgElapsedTimeCalculator.elapsedDays(
         cylinderStartedAt: cylinderStartedAt,
@@ -1444,20 +1550,31 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
       if (mounted) {
         _showErrorDialog(e.userMessage);
       }
-      LpgErrorLogger.logTechnicalError('_runCalculationIntegration', e.technicalMessage);
+      LpgErrorLogger.logTechnicalError(
+        '_runCalculationIntegration',
+        e.technicalMessage,
+      );
     } on MissingInputException catch (e) {
       if (mounted) {
         _showErrorDialog(e.userMessage);
       }
-      LpgErrorLogger.logTechnicalError('_runCalculationIntegration', e.technicalMessage);
+      LpgErrorLogger.logTechnicalError(
+        '_runCalculationIntegration',
+        e.technicalMessage,
+      );
     } on StorageException catch (e) {
       if (mounted) {
         _showErrorDialog(e.userMessage);
       }
-      LpgErrorLogger.logTechnicalError('_runCalculationIntegration', e.technicalMessage);
+      LpgErrorLogger.logTechnicalError(
+        '_runCalculationIntegration',
+        e.technicalMessage,
+      );
     } catch (e) {
       if (mounted) {
-        _showErrorDialog('An unexpected error occurred. Please check your input and try again.');
+        _showErrorDialog(
+          'An unexpected error occurred. Please check your input and try again.',
+        );
       }
       LpgErrorLogger.logException('_runCalculationIntegration', e as Exception);
     }
@@ -1497,24 +1614,27 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
   }
 
   String _formatRestoredNumber(double? value) {
-      if (value == null) {
-        return '';
-      }
-
-      if (value == value.roundToDouble()) {
-        return value.toInt().toString();
-      }
-
-      return value.toString();
+    if (value == null) {
+      return '';
     }
+
+    if (value == value.roundToDouble()) {
+      return value.toInt().toString();
+    }
+
+    return value.toString();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
-    
-    final selectedPeriods = (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
-        .map((period) => period.toString())
-        .toList();
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+        {};
+
+    final selectedPeriods =
+        (arguments['selectedCookingPeriods'] as List<dynamic>? ?? <dynamic>[])
+            .map((period) => period.toString())
+            .toList();
     final selectedActivities = _selectedActivitiesFromArguments(arguments);
     final calculationState = calculationResult;
 
@@ -1525,9 +1645,7 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
     _ensureControllersForArguments();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Setup'),
-      ),
+      appBar: AppBar(title: const Text('Setup')),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
@@ -1536,23 +1654,25 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
             // Progress indicator
             Text(
               'Step 4 of 4',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF7B8493),
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF7B8493)),
             ),
             const SizedBox(height: 16),
-              Text(
-                'How long does each activity normally take?',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
+            Text(
+              'How long does each activity normally take?',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
             const SizedBox(height: 24),
             Expanded(
               child: ListView.separated(
-                separatorBuilder: (context, index) => const SizedBox(height: 28),
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 28),
                 itemCount: selectedPeriods.length,
                 itemBuilder: (context, periodIndex) {
                   final period = selectedPeriods[periodIndex];
-                  final activities = selectedActivities[period] ?? const <String>[];
+                  final activities =
+                      selectedActivities[period] ?? const <String>[];
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1565,51 +1685,54 @@ class _DurationAndQuantityInputScreenState extends State<DurationAndQuantityInpu
                       ),
                       const SizedBox(height: 16),
                       ...activities.map((activity) {
-                        final activityControllers = _controllers[period]?[activity] ?? const <String, TextEditingController>{};
+                        final activityControllers =
+                            _controllers[period]?[activity] ??
+                            const <String, TextEditingController>{};
 
                         if (activity == 'Tea/Coffee') {
-                          final quantityController = activityControllers['quantity'];
-                          final minutesController = activityControllers['minutes'];
+                          final quantityController =
+                              activityControllers['quantity'];
+                          final minutesController =
+                              activityControllers['minutes'];
 
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Tea / Coffee',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(height: 12),
-                                _buildTextField(
-                                  keyName: '${period}_Tea/Coffee_quantity',
-                                  labelText: 'Quantity',
-                                  controller: quantityController,
-                                ),
+                              _buildTextField(
+                                keyName: '${period}_Tea/Coffee_quantity',
+                                labelText: 'Quantity',
+                                controller: quantityController,
+                              ),
 
-                                const SizedBox(height: 16),
+                              const SizedBox(height: 16),
 
-                                _buildTextField(
-                                  keyName: '${period}_Tea/Coffee_minutes',
-                                  labelText: 'Minutes each',
-                                  controller: minutesController,
-                                ),
+                              _buildTextField(
+                                keyName: '${period}_Tea/Coffee_minutes',
+                                labelText: 'Minutes each',
+                                controller: minutesController,
+                              ),
 
-                                const SizedBox(height: 16),
+                              const SizedBox(height: 16),
                             ],
                           );
                         }
 
-                        final durationController = activityControllers['duration'];
+                        final durationController =
+                            activityControllers['duration'];
 
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               activity,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 12),
                             _buildTextField(
@@ -1665,6 +1788,8 @@ class DashboardScreen extends StatefulWidget {
     this.cylinderStartedAt,
     this.currentConfiguration,
     this.onEditSetup,
+    this.calculationResultListenable,
+    this.onRefill,
   });
 
   final LpgCalculationResult? initialCalculationResult;
@@ -1672,6 +1797,8 @@ class DashboardScreen extends StatefulWidget {
   final DateTime? cylinderStartedAt;
   final ActiveCylinderConfiguration? currentConfiguration;
   final VoidCallback? onEditSetup;
+  final ValueListenable<LpgCalculationResult?>? calculationResultListenable;
+  final Future<void> Function()? onRefill;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -1679,15 +1806,55 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late PageController _pageController;
+  bool _isRefilling = false;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    widget.calculationResultListenable?.addListener(_calculationChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.calculationResultListenable !=
+        widget.calculationResultListenable) {
+      oldWidget.calculationResultListenable?.removeListener(
+        _calculationChanged,
+      );
+      widget.calculationResultListenable?.addListener(_calculationChanged);
+    }
+  }
+
+  void _calculationChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _refill() async {
+    if (_isRefilling || widget.onRefill == null) {
+      return;
+    }
+
+    setState(() {
+      _isRefilling = true;
+    });
+    try {
+      await widget.onRefill!();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRefilling = false;
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
+    widget.calculationResultListenable?.removeListener(_calculationChanged);
     _pageController.dispose();
     super.dispose();
   }
@@ -1707,24 +1874,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   String _getWarningText(double percentage) {
-  if (percentage <= 5.0) return 'Critical';
-  if (percentage <= 15.0) return 'Low';
-  if (percentage <= 25.0) return 'Getting low';
+    if (percentage <= 5.0) return 'Critical';
+    if (percentage <= 15.0) return 'Low';
+    if (percentage <= 25.0) return 'Getting low';
 
-  return '';
-}
+    return '';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final arguments = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? const {};
-    final selectedCylinderSizeKg = (arguments['selectedCylinderSizeKg'] as num?)?.toDouble() ?? widget.initialCylinderSizeKg ?? 0.0;
-    final calculationResult = arguments['calculationResult'] as LpgCalculationResult? ?? widget.initialCalculationResult;
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+        const {};
+    final selectedCylinderSizeKg =
+        (arguments['selectedCylinderSizeKg'] as num?)?.toDouble() ??
+        widget.initialCylinderSizeKg ??
+        0.0;
+    final calculationResult =
+        widget.calculationResultListenable?.value ??
+        widget.initialCalculationResult ??
+        arguments['calculationResult'] as LpgCalculationResult?;
 
     if (calculationResult == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('LP Gauge'),
-        ),
+        appBar: AppBar(title: const Text('LP Gauge')),
         body: SafeArea(
           child: Center(
             child: Padding(
@@ -1732,7 +1905,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.info_outline, size: 48, color: Color(0xFF0B2347)),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 48,
+                    color: Color(0xFF0B2347),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'No calculation data available',
@@ -1758,447 +1935,423 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    final selectedCylinderLabel = _formatCylinderSizeLabel(selectedCylinderSizeKg);
+    final selectedCylinderLabel = _formatCylinderSizeLabel(
+      selectedCylinderSizeKg,
+    );
     final dailyUsageMinutes = calculationResult.totalDailyUsageMinutes;
     final remainingMinutes = calculationResult.remainingMinutes;
     final remainingPercentage = calculationResult.remainingPercentage;
     final warningText = _getWarningText(remainingPercentage);
 
     final remainingDays = dailyUsageMinutes > 0
-      ? remainingMinutes / dailyUsageMinutes
-      : 0.0;
+        ? remainingMinutes / dailyUsageMinutes
+        : 0.0;
 
     final remainingDaysText = remainingDays < 1 && remainingDays > 0
-      ? 'Less than 1 day left'
-      : 'Approximately ${remainingDays.round()} days left';
+        ? 'Less than 1 day left'
+        : 'Approximately ${remainingDays.round()} days left';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('LP Gauge'),
-      ),
+      appBar: AppBar(title: const Text('LP Gauge')),
       body: SafeArea(
         child: PageView(
-        controller: _pageController,
-        children: [
-            // Page 1: Gas Level Display
-Center(
-  child: Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: 24,
-      vertical: 32,
-    ),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              const cylinderAspectRatio = 1.42;
-
-              final widthFromScreen =
-                constraints.maxWidth * 0.60;
-
-              final widthFromHeight =
-                (constraints.maxHeight * 0.88) /
-                  cylinderAspectRatio;
-
-              final responsiveWidth =
-                  widthFromScreen < widthFromHeight
-                      ? widthFromScreen
-                      : widthFromHeight;
-
-              final cylinderWidth =
-                  responsiveWidth
-                      .clamp(80.0, 260.0)
-                      .toDouble();
-
-              final cylinderHeight =
-                  cylinderWidth * cylinderAspectRatio;
-
-              return Center(
-                child: Transform.scale(
-                  scale: 1.27,
-                  alignment: Alignment.topCenter,
-                  child: LpgCustomCylinder(
-                    fillPercentage: remainingPercentage,
-                    width: cylinderWidth,
-                    height: cylinderHeight,
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-
-const SizedBox(height: 20),
-
-Text(
-  '${remainingPercentage.toStringAsFixed(0)}%',
-  style: Theme.of(context)
-      .textTheme
-      .displayLarge
-      ?.copyWith(
-        fontSize: 36,
-        fontWeight: FontWeight.w700,
-      ),
-),
-
-const SizedBox(height: 12),
-
-Text(
-  remainingDaysText,
-  style: Theme.of(context)
-      .textTheme
-      .bodyLarge
-      ?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: const Color(0xFF3D485E),
-      ),
-),
-        if (warningText.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(
-            warningText,
-            style: Theme.of(context)
-                .textTheme
-                .bodyLarge
-                ?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: remainingPercentage <= 5.0
-                      ? const Color(0xFFDC2626)
-                      : remainingPercentage <= 15.0
-                          ? const Color(0xFFF59E0B)
-                          : const Color(0xFFEEC033),
-                    )   
-            ),
-        ],
-
-        const SizedBox(height: 40),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          controller: _pageController,
           children: [
-            const SizedBox(width: 48),
-
-          // Page 1 — active
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Theme.of(context).colorScheme.primary,
-              border: Border.all(
-                color: Theme.of(context).colorScheme.primary,
-                width: 1.5,
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-            // Page 2 — inactive
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.transparent,
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.primary,
-                  width: 1.5,
+            // Page 1: Gas Level Display
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
                 ),
-              ),
-            ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const cylinderAspectRatio = 1.42;
 
-          const SizedBox(width: 8),
+                          final widthFromScreen = constraints.maxWidth * 0.60;
 
-          // Navigate to Page 2
-          IconButton(
-            key: const ValueKey('dashboard-next-page'),
-            onPressed: () {
-              _pageController.animateToPage(
-              1,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-            );
-          },
-          icon: Icon(
-            Icons.chevron_right,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          tooltip: 'Usage details',
+                          final widthFromHeight =
+                              (constraints.maxHeight * 0.88) /
+                              cylinderAspectRatio;
+
+                          final responsiveWidth =
+                              widthFromScreen < widthFromHeight
+                              ? widthFromScreen
+                              : widthFromHeight;
+
+                          final cylinderWidth = responsiveWidth
+                              .clamp(80.0, 260.0)
+                              .toDouble();
+
+                          final cylinderHeight =
+                              cylinderWidth * cylinderAspectRatio;
+
+                          return Center(
+                            child: Transform.scale(
+                              scale: 1.27,
+                              alignment: Alignment.topCenter,
+                              child: LpgCustomCylinder(
+                                fillPercentage: remainingPercentage,
+                                width: cylinderWidth,
+                                height: cylinderHeight,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    Text(
+                      '${remainingPercentage.toStringAsFixed(0)}%',
+                      style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    Text(
+                      remainingDaysText,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF3D485E),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    ElevatedButton(
+                      key: const ValueKey('dashboard-refill-button'),
+                      onPressed: _isRefilling || widget.onRefill == null
+                          ? null
+                          : _refill,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0B2347),
+                        foregroundColor: const Color(0xFFFFFFFF),
+                        minimumSize: const Size(144, 48),
+                      ),
+                      child: _isRefilling
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFFFFFFFF),
+                              ),
+                            )
+                          : const Text('Refill'),
+                    ),
+
+                    if (warningText.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        warningText,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: remainingPercentage <= 5.0
+                              ? const Color(0xFFDC2626)
+                              : remainingPercentage <= 15.0
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFFEEC033),
+                        ),
                       ),
                     ],
-                  ),
-                ],
+
+                    const SizedBox(height: 40),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(width: 48),
+
+                        // Page 1 — active
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Theme.of(context).colorScheme.primary,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        // Page 2 — inactive
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.transparent,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        // Navigate to Page 2
+                        IconButton(
+                          key: const ValueKey('dashboard-next-page'),
+                          onPressed: () {
+                            _pageController.animateToPage(
+                              1,
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeInOut,
+                            );
+                          },
+                          icon: Icon(
+                            Icons.chevron_right,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          tooltip: 'Usage details',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-                    // Page 2: Usage Details
-Padding(
-  padding: const EdgeInsets.symmetric(
-    horizontal: 24,
-    vertical: 32,
-  ),
-  child: SingleChildScrollView(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(
-          'Usage details',
-          style: Theme.of(context).textTheme.headlineMedium,
-          textAlign: TextAlign.center,
-        ),
+            // Page 2: Usage Details
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Usage details',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
 
-        const SizedBox(height: 28),
+                    const SizedBox(height: 28),
 
-        // Gas remaining
-        SizedBox(
-          width: double.infinity,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F5F7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'Gas remaining',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(
-                        color: const Color(0xFF7B8493),
+                    // Gas remaining
+                    SizedBox(
+                      width: double.infinity,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F5F7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Gas remaining',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: const Color(0xFF7B8493)),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${remainingPercentage.toStringAsFixed(0)}%',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontSize: 24),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${remainingPercentage.toStringAsFixed(0)}%',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineMedium
-                      ?.copyWith(
-                        fontSize: 24,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Cylinder size
+                    SizedBox(
+                      width: double.infinity,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F5F7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Cylinder size',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: const Color(0xFF7B8493)),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              selectedCylinderLabel,
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontSize: 24),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
+                    ),
 
-        const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-        // Cylinder size
-        SizedBox(
-          width: double.infinity,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F5F7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'Cylinder size',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(
-                        color: const Color(0xFF7B8493),
+                    // Cooking days remaining
+                    SizedBox(
+                      width: double.infinity,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F5F7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Estimated cooking days remaining',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: const Color(0xFF7B8493)),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              remainingDaysText,
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontSize: 22),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  selectedCylinderLabel,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineMedium
-                      ?.copyWith(
-                        fontSize: 24,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Daily usage
+                    SizedBox(
+                      width: double.infinity,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F5F7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Daily usage',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: const Color(0xFF7B8493)),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${_formatMinutes(dailyUsageMinutes)}/day',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontSize: 24),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
-                  textAlign: TextAlign.center,
+                    ),
+
+                    const SizedBox(height: 28),
+
+                    TextButton(
+                      onPressed: widget.onEditSetup,
+                      child: const Text('Edit setup'),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    TextButton.icon(
+                      key: const ValueKey('dashboard-tips-button'),
+                      onPressed: () {
+                        Navigator.pushNamed(context, '/tips');
+                      },
+                      icon: const Icon(Icons.lightbulb_outline),
+                      label: const Text('Tips'),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    TextButton.icon(
+                      key: const ValueKey('dashboard-feedback-button'),
+                      onPressed: () {
+                        _openFeedbackEmail(context);
+                      },
+                      icon: const Icon(Icons.feedback_outlined),
+                      label: const Text('Send feedback'),
+                    ),
+
+                    const SizedBox(height: 28),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Navigate to Page 1
+                        IconButton(
+                          key: const ValueKey('dashboard-previous-page'),
+                          onPressed: () {
+                            _pageController.animateToPage(
+                              0,
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeInOut,
+                            );
+                          },
+                          icon: Icon(
+                            Icons.chevron_left,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          tooltip: 'Gas status',
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        // Page 1 — inactive
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.transparent,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        // Page 2 — active
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Theme.of(context).colorScheme.primary,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 48),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Cooking days remaining
-        SizedBox(
-          width: double.infinity,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F5F7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'Estimated cooking days remaining',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(
-                        color: const Color(0xFF7B8493),
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  remainingDaysText,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineMedium
-                      ?.copyWith(
-                        fontSize: 22,
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Daily usage
-        SizedBox(
-          width: double.infinity,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F5F7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'Daily usage',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(
-                        color: const Color(0xFF7B8493),
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${_formatMinutes(dailyUsageMinutes)}/day',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineMedium
-                      ?.copyWith(
-                        fontSize: 24,
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 28),
-
-        TextButton(
-          onPressed: widget.onEditSetup,
-          child: const Text('Edit setup'),
-        ),
-
-        const SizedBox(height: 8),
-
-        TextButton.icon(
-          key: const ValueKey('dashboard-tips-button'),
-          onPressed: () {
-            Navigator.pushNamed(
-              context,
-              '/tips',
-            );
-          },
-          icon: const Icon(Icons.lightbulb_outline),
-          label: const Text('Tips'),
-        ),
-
-        const SizedBox(height: 8),
-
-        TextButton.icon(
-          key: const ValueKey('dashboard-feedback-button'),
-          onPressed: () {
-            _openFeedbackEmail(context);
-          },
-          icon: const Icon(Icons.feedback_outlined),
-          label: const Text('Send feedback'),
-        ),
-
-        const SizedBox(height: 28),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Navigate to Page 1
-            IconButton(
-              key: const ValueKey('dashboard-previous-page'),
-              onPressed: () {
-                _pageController.animateToPage(
-                0,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-              );
-            },
-            icon: Icon(
-              Icons.chevron_left,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            tooltip: 'Gas status',
-          ),
-
-          const SizedBox(width: 8),
-
-          // Page 1 — inactive
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.transparent,
-            border: Border.all(
-              color: Theme.of(context).colorScheme.primary,
-              width: 1.5,
-            ),
-          ),
-        ),
-
-        const SizedBox(width: 8),
-
-        // Page 2 — active
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Theme.of(context).colorScheme.primary,
-            border: Border.all(
-              color: Theme.of(context).colorScheme.primary,
-              width: 1.5,
-            ),
-          ),
-        ),
-
-        const SizedBox(width: 48),
-      ],
-    ),
-      ],
-    ),
-  ),
-),
           ],
         ),
       ),

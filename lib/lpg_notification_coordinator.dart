@@ -57,7 +57,8 @@ class LpgNotificationCoordinator {
     }
 
     final stored = stateStorage.restore();
-    final delivered = stored != null && stored.cylinderStartedAt.toUtc() == lifecycleStartedAt
+    final delivered =
+        stored != null && stored.cylinderStartedAt.toUtc() == lifecycleStartedAt
         ? stored.deliveredThresholds
         : <LpgNotificationThreshold>{};
     final newlyReached = reached.difference(delivered);
@@ -65,7 +66,9 @@ class LpgNotificationCoordinator {
       return;
     }
 
-    final result = await notificationService.showThresholdNotification(mostSevere(newlyReached));
+    final result = await notificationService.showThresholdNotification(
+      mostSevere(newlyReached),
+    );
     if (result != LpgNotificationDeliveryResult.delivered) {
       return;
     }
@@ -76,5 +79,9 @@ class LpgNotificationCoordinator {
         deliveredThresholds: {...delivered, ...reached},
       ),
     );
+  }
+
+  Future<void> clearPreviousCycleNotifications() {
+    return notificationService.dismissThresholdNotifications();
   }
 }

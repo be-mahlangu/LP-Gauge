@@ -22,6 +22,9 @@ class FailingNotificationService implements LpgLocalNotificationService {
     delivered.add(threshold);
     return result;
   }
+
+  @override
+  Future<void> dismissThresholdNotifications() async {}
 }
 
 void main() {
@@ -35,7 +38,9 @@ void main() {
     test('app continues when notification delivery fails', () async {
       final preferences = await SharedPreferences.getInstance();
       final storage = LpgNotificationStateStorage(preferences);
-      final service = FailingNotificationService(LpgNotificationDeliveryResult.failed);
+      final service = FailingNotificationService(
+        LpgNotificationDeliveryResult.failed,
+      );
       final coordinator = LpgNotificationCoordinator(
         stateStorage: storage,
         notificationService: service,
@@ -57,7 +62,9 @@ void main() {
     test('app continues when notification permission denied', () async {
       final preferences = await SharedPreferences.getInstance();
       final storage = LpgNotificationStateStorage(preferences);
-      final service = FailingNotificationService(LpgNotificationDeliveryResult.permissionDenied);
+      final service = FailingNotificationService(
+        LpgNotificationDeliveryResult.permissionDenied,
+      );
       final coordinator = LpgNotificationCoordinator(
         stateStorage: storage,
         notificationService: service,
@@ -76,110 +83,132 @@ void main() {
       expect(storage.restore(), isNull);
     });
 
-    test('gas calculation continues normally even with notification failure', () async {
-      final preferences = await SharedPreferences.getInstance();
-      final storage = LpgNotificationStateStorage(preferences);
-      final service = FailingNotificationService(LpgNotificationDeliveryResult.failed);
-      final coordinator = LpgNotificationCoordinator(
-        stateStorage: storage,
-        notificationService: service,
-      );
+    test(
+      'gas calculation continues normally even with notification failure',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final storage = LpgNotificationStateStorage(preferences);
+        final service = FailingNotificationService(
+          LpgNotificationDeliveryResult.failed,
+        );
+        final coordinator = LpgNotificationCoordinator(
+          stateStorage: storage,
+          notificationService: service,
+        );
 
-      // Multiple evaluations with failures should not cause issues
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 25,
-      );
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 15,
-      );
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 5,
-      );
+        // Multiple evaluations with failures should not cause issues
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 25,
+        );
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 15,
+        );
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 5,
+        );
 
-      // Gas level should be calculated correctly regardless of notification state
-      // (The coordinator doesn't store gas levels, but it shouldn't crash)
-      expect(service.delivered.length, 3); // Tried to send 3 notifications
-    });
+        // Gas level should be calculated correctly regardless of notification state
+        // (The coordinator doesn't store gas levels, but it shouldn't crash)
+        expect(service.delivered.length, 3); // Tried to send 3 notifications
+      },
+    );
 
-    test('notification succeeds and state persists when permission granted', () async {
-      final preferences = await SharedPreferences.getInstance();
-      final storage = LpgNotificationStateStorage(preferences);
-      final service = FailingNotificationService(LpgNotificationDeliveryResult.delivered);
-      final coordinator = LpgNotificationCoordinator(
-        stateStorage: storage,
-        notificationService: service,
-      );
+    test(
+      'notification succeeds and state persists when permission granted',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final storage = LpgNotificationStateStorage(preferences);
+        final service = FailingNotificationService(
+          LpgNotificationDeliveryResult.delivered,
+        );
+        final coordinator = LpgNotificationCoordinator(
+          stateStorage: storage,
+          notificationService: service,
+        );
 
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 12,
-      );
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 12,
+        );
 
-      // State should be saved when notification succeeds
-      final saved = storage.restore();
-      expect(saved, isNotNull);
-      expect(saved!.deliveredThresholds, isNotEmpty);
-    });
+        // State should be saved when notification succeeds
+        final saved = storage.restore();
+        expect(saved, isNotNull);
+        expect(saved!.deliveredThresholds, isNotEmpty);
+      },
+    );
 
-    test('subsequent notifications not sent after first success for same threshold', () async {
-      final preferences = await SharedPreferences.getInstance();
-      final storage = LpgNotificationStateStorage(preferences);
-      final service = FailingNotificationService(LpgNotificationDeliveryResult.delivered);
-      final coordinator = LpgNotificationCoordinator(
-        stateStorage: storage,
-        notificationService: service,
-      );
+    test(
+      'subsequent notifications not sent after first success for same threshold',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final storage = LpgNotificationStateStorage(preferences);
+        final service = FailingNotificationService(
+          LpgNotificationDeliveryResult.delivered,
+        );
+        final coordinator = LpgNotificationCoordinator(
+          stateStorage: storage,
+          notificationService: service,
+        );
 
-      // First evaluation at 12% should send caution notification
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 12,
-      );
-      expect(service.delivered.length, 1);
+        // First evaluation at 12% should send caution notification
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 12,
+        );
+        expect(service.delivered.length, 1);
 
-      // Second evaluation at 10% should not send duplicate
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 10,
-      );
-      expect(service.delivered.length, 1); // Still only 1, not 2
-    });
+        // Second evaluation at 10% should not send duplicate
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 10,
+        );
+        expect(service.delivered.length, 1); // Still only 1, not 2
+      },
+    );
 
-    test('notification failure does not prevent future successful notifications', () async {
-      final preferences = await SharedPreferences.getInstance();
-      final storage = LpgNotificationStateStorage(preferences);
-      
-      // First service fails
-      final failingService = FailingNotificationService(LpgNotificationDeliveryResult.failed);
-      var coordinator = LpgNotificationCoordinator(
-        stateStorage: storage,
-        notificationService: failingService,
-      );
+    test(
+      'notification failure does not prevent future successful notifications',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final storage = LpgNotificationStateStorage(preferences);
 
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 12,
-      );
-      expect(failingService.delivered.length, 1);
-      expect(storage.restore(), isNull); // Failed, no state saved
+        // First service fails
+        final failingService = FailingNotificationService(
+          LpgNotificationDeliveryResult.failed,
+        );
+        var coordinator = LpgNotificationCoordinator(
+          stateStorage: storage,
+          notificationService: failingService,
+        );
 
-      // Switch to successful service
-      final successService = FailingNotificationService(LpgNotificationDeliveryResult.delivered);
-      coordinator = LpgNotificationCoordinator(
-        stateStorage: storage,
-        notificationService: successService,
-      );
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 12,
+        );
+        expect(failingService.delivered.length, 1);
+        expect(storage.restore(), isNull); // Failed, no state saved
 
-      // Same evaluation should retry successfully
-      await coordinator.evaluate(
-        cylinderStartedAt: startedAt,
-        remainingPercentage: 12,
-      );
-      expect(successService.delivered.length, 1);
-      expect(storage.restore(), isNotNull); // Now it's saved
-    });
+        // Switch to successful service
+        final successService = FailingNotificationService(
+          LpgNotificationDeliveryResult.delivered,
+        );
+        coordinator = LpgNotificationCoordinator(
+          stateStorage: storage,
+          notificationService: successService,
+        );
+
+        // Same evaluation should retry successfully
+        await coordinator.evaluate(
+          cylinderStartedAt: startedAt,
+          remainingPercentage: 12,
+        );
+        expect(successService.delivered.length, 1);
+        expect(storage.restore(), isNotNull); // Now it's saved
+      },
+    );
   });
 }

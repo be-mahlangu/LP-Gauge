@@ -1,15 +1,18 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'lpg_error_handling.dart';
 import 'lpg_local_notification_service.dart';
 import 'lpg_notification_threshold.dart';
 
-class AndroidLpgLocalNotificationService implements LpgLocalNotificationService {
+class AndroidLpgLocalNotificationService
+    implements LpgLocalNotificationService {
   AndroidLpgLocalNotificationService({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const String _channelId = 'lpg_low_gas_warnings';
   static const String _channelName = 'Low gas warnings';
-  static const String _channelDescription = 'Warnings about estimated LPG remaining levels.';
+  static const String _channelDescription =
+      'Warnings about estimated LPG remaining levels.';
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -35,9 +38,12 @@ class AndroidLpgLocalNotificationService implements LpgLocalNotificationService 
   ) async {
     try {
       await initialize();
-        final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-        await androidPlugin?.requestNotificationsPermission();
-        final permission = await androidPlugin?.areNotificationsEnabled();
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidPlugin?.requestNotificationsPermission();
+      final permission = await androidPlugin?.areNotificationsEnabled();
       if (permission == false) {
         return LpgNotificationDeliveryResult.permissionDenied;
       }
@@ -59,6 +65,20 @@ class AndroidLpgLocalNotificationService implements LpgLocalNotificationService 
       return LpgNotificationDeliveryResult.delivered;
     } catch (_) {
       return LpgNotificationDeliveryResult.failed;
+    }
+  }
+
+  @override
+  Future<void> dismissThresholdNotifications() async {
+    try {
+      for (final threshold in LpgNotificationThreshold.values) {
+        await _plugin.cancel(threshold.storageValue);
+      }
+    } catch (e) {
+      LpgErrorLogger.logTechnicalError(
+        'AndroidLpgLocalNotificationService.dismissThresholdNotifications',
+        e.toString(),
+      );
     }
   }
 }

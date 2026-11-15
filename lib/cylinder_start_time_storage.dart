@@ -13,9 +13,17 @@ class CylinderStartTimeStorage {
   Future<void> save(DateTime cylinderStartedAt) async {
     try {
       final serialized = cylinderStartedAt.toUtc().toIso8601String();
-      await _preferences.setString(key, serialized);
+      final saved = await _preferences.setString(key, serialized);
+      if (!saved) {
+        throw Exception(
+          'SharedPreferences did not persist the cylinder start time.',
+        );
+      }
     } catch (e) {
-      LpgErrorLogger.logException('CylinderStartTimeStorage.save', e as Exception);
+      LpgErrorLogger.logTechnicalError(
+        'CylinderStartTimeStorage.save',
+        e.toString(),
+      );
       throw StorageException(
         userMessage: 'Could not save cylinder information. Please try again.',
         technicalMessage: 'Failed to save cylinder start time: $e',
@@ -41,7 +49,10 @@ class CylinderStartTimeStorage {
       );
       return null;
     } catch (e) {
-      LpgErrorLogger.logException('CylinderStartTimeStorage.restore', e as Exception);
+      LpgErrorLogger.logException(
+        'CylinderStartTimeStorage.restore',
+        e as Exception,
+      );
       return null;
     }
   }
@@ -52,7 +63,10 @@ class CylinderStartTimeStorage {
     try {
       await _preferences.remove(key);
     } catch (e) {
-      LpgErrorLogger.logException('CylinderStartTimeStorage.clear', e as Exception);
+      LpgErrorLogger.logException(
+        'CylinderStartTimeStorage.clear',
+        e as Exception,
+      );
       // Don't throw; best-effort clear operation.
     }
   }

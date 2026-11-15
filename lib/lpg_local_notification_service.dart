@@ -1,10 +1,6 @@
 import 'lpg_notification_threshold.dart';
 
-enum LpgNotificationDeliveryResult {
-  delivered,
-  permissionDenied,
-  failed,
-}
+enum LpgNotificationDeliveryResult { delivered, permissionDenied, failed }
 
 abstract class LpgLocalNotificationService {
   Future<void> initialize();
@@ -12,6 +8,8 @@ abstract class LpgLocalNotificationService {
   Future<LpgNotificationDeliveryResult> showThresholdNotification(
     LpgNotificationThreshold threshold,
   );
+
+  Future<void> dismissThresholdNotifications();
 }
 
 class NoOpLpgLocalNotificationService implements LpgLocalNotificationService {
@@ -26,4 +24,7 @@ class NoOpLpgLocalNotificationService implements LpgLocalNotificationService {
   ) async {
     return LpgNotificationDeliveryResult.failed;
   }
+
+  @override
+  Future<void> dismissThresholdNotifications() async {}
 }
