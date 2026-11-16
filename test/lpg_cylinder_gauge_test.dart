@@ -29,101 +29,89 @@ void main() {
   });
 
   test('gauge maps warning states to the approved fill colors', () {
-  expect(
-    LpgCylinderGauge.fillColorForState(LpgGaugeState.normal),
-    const Color(0xFFEEC033),
-  );
-  expect(
-    LpgCylinderGauge.fillColorForState(LpgGaugeState.caution),
-    const Color(0xFFF59E0B),
-  );
-  expect(
-    LpgCylinderGauge.fillColorForState(LpgGaugeState.critical),
-    const Color(0xFFDC2626),
-  );
-});
-
-testWidgets(
-  'dashboard displays the correct warning text and colour at each threshold',
-  (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 900);
-    tester.view.devicePixelRatio = 1.0;
-
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    LpgCalculationResult resultFor(double percentage) {
-      return LpgCalculationResult(
-        availableCylinderMinutes: 100.0,
-        totalDailyUsageMinutes: 10.0,
-        usageByPeriod: const {
-          'Breakfast': 10.0,
-        },
-        remainingPercentage: percentage,
-        estimatedConsumedMinutes: 100.0 - percentage,
-        remainingMinutes: percentage,
-        elapsedDays: 0.0,
-      );
-    }
-
-    Future<void> pumpDashboard(double percentage) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: DashboardScreen(
-            initialCalculationResult: resultFor(percentage),
-            initialCylinderSizeKg: 9.0,
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-    }
-
-    await pumpDashboard(25.0);
-
-    expect(find.text('Getting low'), findsOneWidget);
-
-    Text warningText =
-        tester.widget<Text>(find.text('Getting low'));
-
     expect(
-      warningText.style?.color,
+      LpgCylinderGauge.fillColorForState(LpgGaugeState.normal),
       const Color(0xFFEEC033),
     );
-
-    await pumpDashboard(15.0);
-
-    expect(find.text('Low'), findsOneWidget);
-
-    warningText =
-        tester.widget<Text>(find.text('Low'));
-
     expect(
-      warningText.style?.color,
+      LpgCylinderGauge.fillColorForState(LpgGaugeState.caution),
       const Color(0xFFF59E0B),
     );
-
-    await pumpDashboard(5.0);
-
-    expect(find.text('Critical'), findsOneWidget);
-
-    warningText =
-        tester.widget<Text>(find.text('Critical'));
-
     expect(
-      warningText.style?.color,
+      LpgCylinderGauge.fillColorForState(LpgGaugeState.critical),
       const Color(0xFFDC2626),
     );
+  });
 
-    await pumpDashboard(25.1);
+  testWidgets(
+    'dashboard displays the correct warning text and colour at each threshold',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1.0;
 
-    expect(find.text('Getting low'), findsNothing);
-    expect(find.text('Low'), findsNothing);
-    expect(find.text('Critical'), findsNothing);
-  },
-);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-  testWidgets('gauge renders full, half, and empty states', (WidgetTester tester) async {
+      LpgCalculationResult resultFor(double percentage) {
+        return LpgCalculationResult(
+          availableCylinderMinutes: 100.0,
+          totalDailyUsageMinutes: 10.0,
+          usageByPeriod: const {'Breakfast': 10.0},
+          remainingPercentage: percentage,
+          estimatedConsumedMinutes: 100.0 - percentage,
+          remainingMinutes: percentage,
+          elapsedDays: 0.0,
+        );
+      }
+
+      Future<void> pumpDashboard(double percentage) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: DashboardScreen(
+              initialCalculationResult: resultFor(percentage),
+              initialCylinderSizeKg: 9.0,
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+      }
+
+      await pumpDashboard(25.0);
+
+      expect(find.text('Getting low'), findsOneWidget);
+
+      Text warningText = tester.widget<Text>(find.text('Getting low'));
+
+      expect(warningText.style?.color, const Color(0xFFEEC033));
+
+      await pumpDashboard(15.0);
+
+      expect(find.text('Low'), findsOneWidget);
+
+      warningText = tester.widget<Text>(find.text('Low'));
+
+      expect(warningText.style?.color, const Color(0xFFF59E0B));
+
+      await pumpDashboard(5.0);
+
+      expect(find.text('Critical'), findsOneWidget);
+
+      warningText = tester.widget<Text>(find.text('Critical'));
+
+      expect(warningText.style?.color, const Color(0xFFDC2626));
+
+      await pumpDashboard(25.1);
+
+      expect(find.text('Getting low'), findsNothing);
+      expect(find.text('Low'), findsNothing);
+      expect(find.text('Critical'), findsNothing);
+    },
+  );
+
+  testWidgets('gauge renders full, half, and empty states', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -143,69 +131,62 @@ testWidgets(
     expect(find.byType(LpgCylinderGauge), findsNWidgets(3));
   });
 
-  testWidgets('dashboard still renders the foundation summary values with the gauge', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 900);
-    tester.view.devicePixelRatio = 1.0;
+  testWidgets(
+    'dashboard still renders the foundation summary values with the gauge',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1.0;
 
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({
-      'accepted_terms_version': '1.0',
-    });
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({'accepted_terms_version': '1.0'});
 
-    final preferences = await SharedPreferences.getInstance();
+      final preferences = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(
-      MyApp(
-        preferences: preferences,
-      ),
-    );
+      await tester.pumpWidget(MyApp(preferences: preferences));
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.byKey(const ValueKey('welcome-setup-button')),
-    );
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('welcome-setup-button')));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('9 kg'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('9 kg'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Breakfast'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Breakfast'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Tea/Coffee'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Tea/Coffee'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
 
-    final textFields = find.byType(TextFormField);
-    expect(textFields, findsNWidgets(2));
+      final textFields = find.byType(TextFormField);
+      expect(textFields, findsNWidgets(2));
 
-    await tester.enterText(textFields.at(0), '2');
-    await tester.pumpAndSettle();
-    await tester.enterText(textFields.at(1), '5');
-    await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(0), '2');
+      await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(1), '5');
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Continue'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Continue'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('LP Gauge'), findsOneWidget);
-    expect(find.byType(LpgCustomCylinder), findsOneWidget);
+      expect(find.text('LP Gauge'), findsOneWidget);
+      expect(find.byType(LpgCustomCylinder), findsOneWidget);
 
-    await tester.drag(
-      find.byType(PageView),
-      const Offset(-400, 0),
-    );
-    await tester.pumpAndSettle();
+      await tester.drag(find.byType(PageView), const Offset(-400, 0));
+      await tester.pumpAndSettle();
 
-    expect(find.text('100%'), findsOneWidget);
-    expect(find.text('9 kg'), findsOneWidget);
-    expect(find.text('Approximately 169 days left'), findsOneWidget);
-    expect(find.text('10 minutes/day'), findsOneWidget);
-  });
+      expect(find.text('100%'), findsOneWidget);
+      expect(find.text('9 kg'), findsOneWidget);
+      expect(find.text('Estimated cooking time remaining'), findsOneWidget);
+      expect(find.text('Approximately 169 days left'), findsOneWidget);
+      expect(find.text('10 minutes/day'), findsOneWidget);
+    },
+  );
 }

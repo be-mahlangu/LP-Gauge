@@ -195,6 +195,7 @@ void main() {
       await tester.drag(find.byType(PageView), const Offset(-400, 0));
       await tester.pumpAndSettle();
       expect(find.text('100%'), findsOneWidget);
+      expect(find.text('Estimated cooking time remaining'), findsOneWidget);
       expect(find.text('Approximately 38 days left'), findsOneWidget);
       expect(find.text('2 kg'), findsOneWidget);
     },

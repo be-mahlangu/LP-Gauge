@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:lpg_cylinder_estimator/active_cylinder_configuration.dart';
 import 'package:lpg_cylinder_estimator/active_cylinder_configuration_storage.dart';
 import 'package:lpg_cylinder_estimator/cylinder_start_time_storage.dart';
+import 'package:lpg_cylinder_estimator/daily_usage_formatter.dart';
+import 'package:lpg_cylinder_estimator/estimated_cooking_time_formatter.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_engine.dart';
 import 'package:lpg_cylinder_estimator/lpg_calculation_integration.dart';
 import 'package:lpg_cylinder_estimator/lpg_elapsed_time_calculator.dart';
@@ -1866,13 +1868,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return '$formatted kg';
   }
 
-  String _formatMinutes(double minutes) {
-    final formatted = minutes % 1 == 0
-        ? minutes.toInt().toString()
-        : minutes.toString();
-    return '$formatted minutes';
-  }
-
   String _getWarningText(double percentage) {
     if (percentage <= 5.0) return 'Critical';
     if (percentage <= 15.0) return 'Low';
@@ -1946,10 +1941,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final remainingDays = dailyUsageMinutes > 0
         ? remainingMinutes / dailyUsageMinutes
         : 0.0;
-
     final remainingDaysText = remainingDays < 1 && remainingDays > 0
         ? 'Less than 1 day left'
         : 'Approximately ${remainingDays.round()} days left';
+    final remainingCookingTimeText = formatEstimatedCookingTimeRemaining(
+      calculationResult,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('LP Gauge')),
@@ -2202,7 +2199,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Cooking days remaining
+                    // Cooking time remaining
                     SizedBox(
                       width: double.infinity,
                       child: Container(
@@ -2214,14 +2211,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Column(
                           children: [
                             Text(
-                              'Estimated cooking days remaining',
+                              'Estimated cooking time remaining',
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(color: const Color(0xFF7B8493)),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              remainingDaysText,
+                              remainingCookingTimeText,
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(fontSize: 22),
                               textAlign: TextAlign.center,
@@ -2252,7 +2249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${_formatMinutes(dailyUsageMinutes)}/day',
+                              '${formatDailyUsageDuration(dailyUsageMinutes)}/day',
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(fontSize: 24),
                               textAlign: TextAlign.center,
